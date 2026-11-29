@@ -204,12 +204,16 @@ def check_sentiment_inference(region: str) -> str:
     os.environ.setdefault("SAGEMAKER_ENDPOINT_NAME", SENTIMENT_ENDPOINT)
     os.environ["AWS_REGION"] = region
     import sagemaker_client
+    from sentiment_aggregator import normalise_label
 
     samples = {
         "The new community park is absolutely wonderful!": "positive",
         "Potholes on Main Street damaged my car last week.": "negative",
     }
-    results = sagemaker_client.classify_batch(list(samples))
+    results = [
+        {**r, "label": normalise_label(str(r.get("label", "")))}
+        for r in sagemaker_client.classify_batch(list(samples))
+    ]
     for (text, expected), result in zip(samples.items(), results):
         if result.get("label") not in VALID_LABELS or not 0 <= result.get("score", -1) <= 1:
             raise RuntimeError(f"invalid result {result}")

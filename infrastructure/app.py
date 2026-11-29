@@ -15,7 +15,7 @@ CommunityPulseStack(
         account=os.environ.get("CDK_DEFAULT_ACCOUNT"),
         region=os.environ.get("CDK_DEFAULT_REGION", "us-east-2"),
     ),
-    description="Community Pulse AI — SageMaker + Bedrock sentiment analysis stack",
+    description="Community Pulse AI — SageMaker sentiment + generative insights stack",
 )
 
 app.synth()

@@ -144,7 +144,7 @@ export const ApiSettingsModal: React.FC<ApiSettingsModalProps> = ({
                 {mode === 'builtin' && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />}
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
-                Zero AWS setup needed. RoBERTa 3-class tokenizer & Bedrock Converse logic directly.
+                Zero AWS setup needed. RoBERTa 3-class tokenizer & generative insights logic directly.
               </p>
             </div>
 

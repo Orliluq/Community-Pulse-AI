@@ -37,7 +37,7 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              SageMaker RoBERTa Sentiment + Amazon Bedrock Nova Lite Generative Insights
+              SageMaker RoBERTa Sentiment + SageMaker LLM Generative Insights
             </p>
           </div>
         </div>
@@ -130,7 +130,7 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
           <span className="hidden md:inline text-slate-300 dark:text-slate-600">•</span>
           <span className="text-slate-600 dark:text-slate-400">
-            Bedrock: <code className="text-purple-600 dark:text-purple-400 font-mono">amazon.nova-lite-v1:0</code> (Converse API)
+            LLM: <code className="text-purple-600 dark:text-purple-400 font-mono">Qwen/Qwen2.5-7B-Instruct</code> (SageMaker TGI · ml.g5.xlarge)
           </span>
         </div>
         <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">

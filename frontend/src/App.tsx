@@ -323,7 +323,7 @@ export default function App() {
                 <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Community Pulse AI</h1>
                 <p className="text-sm text-slate-700 font-medium">Executive Sentiment Analysis & AI Intelligence Report</p>
                 <p className="text-xs text-slate-500 mt-1">
-                  Run Note: <strong>{currentRunTitle}</strong> • Generated: {new Date().toLocaleString()} • Pipeline: CardiffNLP RoBERTa on SageMaker + Amazon Bedrock Nova Lite
+                  Run Note: <strong>{currentRunTitle}</strong> • Generated: {new Date().toLocaleString()} • Pipeline: CardiffNLP RoBERTa on SageMaker + Qwen2.5-7B-Instruct LLM on SageMaker Lite
                 </p>
               </div>
               <div className="text-right">
@@ -377,7 +377,7 @@ export default function App() {
                 <div className="w-10 h-10 border-3 border-indigo-500/30 border-t-indigo-600 rounded-full animate-spin mx-auto" />
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">Running AWS Pipeline Inference...</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                  Evaluating comments with SageMaker RoBERTa text classifier and invoking Bedrock Converse API for structured community insights.
+                  Evaluating comments with SageMaker RoBERTa text classifier and invoking the SageMaker LLM endpoint for structured community insights.
                 </p>
               </div>
             )}
@@ -440,9 +440,9 @@ export default function App() {
 
                   <span>
                     {analysisResult.analysis_status === 'complete'
-                      ? 'Analysis Complete · Bedrock Available'
+                      ? 'Analysis Complete · Generative Insights Available'
                       : analysisResult.analysis_status === 'partial'
-                      ? 'Sentiment Analysis Complete · Bedrock Unavailable'
+                      ? 'Sentiment Analysis Complete · Generative Insights Unavailable'
                       : analysisResult.analysis_status === 'demo'
                       ? 'Local Demo · Not AWS'
                       : 'Analysis Complete · Source Not Reported'}
@@ -516,7 +516,7 @@ export default function App() {
                   />
                 </section>
 
-                {/* 3. Bedrock Generative Insights Panel with Quick-Filter Tags */}
+                {/* 3. Generative Insights Panel with Quick-Filter Tags */}
                 <section aria-label="Generative Insights Panel">
                   <InsightsPanel
                     analysis={analysisResult}
@@ -571,7 +571,7 @@ export default function App() {
           <div className="flex items-center gap-4 text-[11px] text-slate-500">
             <span>Amazon SageMaker Serverless</span>
             <span>•</span>
-            <span>Amazon Bedrock Nova Lite</span>
+            <span>SageMaker LLM · Qwen2.5-7B-Instruct</span>
             <span>•</span>
             <span>AWS Lambda & API Gateway</span>
           </div>

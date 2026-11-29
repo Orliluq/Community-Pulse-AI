@@ -8,7 +8,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white&style=for-the-badge)
 ![CDK](https://img.shields.io/badge/AWS_CDK-v2-1F4265?logo=aws-cdk&logoColor=white&style=for-the-badge)
 ![SageMaker](https://img.shields.io/badge/Amazon_SageMaker-FF9900?logo=amazonaws&logoColor=white&style=for-the-badge)
-![Bedrock](https://img.shields.io/badge/Amazon_Bedrock-autorizacion_pendiente-8A8A8A?logo=amazonaws&logoColor=white&style=for-the-badge)
+![LLM en SageMaker](https://img.shields.io/badge/LLM_en_SageMaker-Qwen2.5--7B--Instruct-FF9900?logo=amazonaws&logoColor=white&style=for-the-badge)
 ![Amplify](https://img.shields.io/badge/AWS_Amplify-Desplegado-FF9900?logo=awsamplify&logoColor=white&style=for-the-badge)
 
 **Análisis de retroalimentación comunitaria con Machine Learning e IA generativa en AWS**
@@ -29,6 +29,8 @@ Aplicación desplegada mediante AWS Amplify Hosting.
 </div>
 
 ---
+
+> **Cambio de arquitectura — noviembre de 2026.** Como la invocación de Amazon Bedrock seguía bloqueada por autorización de la cuenta, la etapa generativa se trasladó a un **LLM de pesos abiertos (`Qwen/Qwen2.5-7B-Instruct`) alojado en un endpoint de Amazon SageMaker en tiempo real con GPU** (contenedor Hugging Face TGI). Todo sigue dentro de AWS. Bedrock permanece en el código como proveedor alternativo seleccionable con `LLM_PROVIDER=bedrock`. Este cambio está implementado y probado con pruebas unitarias y de CDK; el endpoint del LLM todavía debe desplegarse y validarse en la cuenta (ver [Despliegue del LLM en SageMaker](#despliegue-del-llm-en-sagemaker)).
 
 > **Estado del proyecto — actualizado el 21 de noviembre de 2026.** Community Pulse AI cuenta con un frontend desplegado públicamente en AWS Amplify Hosting y un backend operativo sobre Amazon API Gateway, AWS Lambda y Amazon SageMaker. La API respondió correctamente con HTTP 200 durante las pruebas en producción. Se completó un piloto sintético de evaluación de 90 registros contra el endpoint desplegado de SageMaker. La exportación CSV y JSON también fue validada. La integración con Amazon Bedrock Nova Lite está implementada en el código, pero la invocación del modelo continúa bloqueada por autorización de AWS. El despliegue de Amplify fue satisfactorio; queda pendiente completar una prueba integral desde la URL pública para verificar el comportamiento del frontend y su comunicación con la API.
 
@@ -54,14 +56,14 @@ Aplicación desplegada mediante AWS Amplify Hosting.
 
 ## 1. 🌟 Descripción del proyecto
 
-**Community Pulse AI** es un prototipo de aplicación serverless que analiza la retroalimentación de comunidades. Combina un modelo de clasificación de sentimientos de tres categorías alojado en Amazon SageMaker con una etapa opcional de análisis generativo implementada mediante Amazon Bedrock.
+**Community Pulse AI** es un prototipo de aplicación serverless que analiza la retroalimentación de comunidades. Combina un modelo de clasificación de sentimientos de tres categorías alojado en Amazon SageMaker con una etapa opcional de análisis generativo realizada por un LLM de pesos abiertos (Qwen2.5-7B-Instruct) alojado en un endpoint de Amazon SageMaker en tiempo real. Amazon Bedrock queda como proveedor alternativo.
 
 La aplicación acepta hasta **50 comentarios por solicitud** y, cuando el flujo de inferencia de AWS está disponible, devuelve:
 
 - Una etiqueta positiva, neutral o negativa para cada comentario.
 - Una puntuación devuelta por el modelo para cada predicción.
 - Recuentos y porcentajes agregados por categoría de sentimiento.
-- Un resumen generativo, temas principales, insights y acciones sugeridas cuando la invocación de Bedrock está autorizada y disponible.
+- Un resumen generativo, temas principales, insights y acciones sugeridas cuando el endpoint del LLM está disponible.
 
 La clasificación de sentimientos y el análisis generativo son etapas separadas. De esta manera, los resultados de SageMaker siguen siendo útiles aunque la etapa generativa no esté disponible.
 
@@ -71,8 +73,9 @@ La clasificación de sentimientos y el análisis generativo son etapas separadas
 |---|---|---|
 | Clasificación de sentimientos en tres categorías | CardiffNLP RoBERTa en SageMaker Serverless | ✅ Desplegada e invocada correctamente |
 | Agregación de sentimientos | Backend Python | ✅ Implementada y probada |
-| Resumen y recomendaciones generativas | Amazon Bedrock Converse con Nova Lite | ⚠️ Implementado; autorización de invocación pendiente |
-| Respuesta parcial como alternativa | Lambda devuelve los resultados de sentimientos si Bedrock falla | ✅ Desplegada y verificada |
+| Resumen y recomendaciones generativas | Qwen2.5-7B-Instruct en SageMaker (TGI, `ml.g5.xlarge`) con salida JSON guiada por gramática | ⚠️ Implementado y probado en unit tests; despliegue del endpoint pendiente |
+| Proveedor generativo alternativo | Amazon Bedrock Converse con Nova Lite (`LLM_PROVIDER=bedrock`) | ⚠️ Autorización de invocación pendiente en la cuenta |
+| Respuesta parcial como alternativa | Lambda devuelve los resultados de sentimientos si el LLM falla o no queda tiempo antes del límite de API Gateway | ✅ Desplegada y verificada |
 | Dashboard interactivo | React, TypeScript y Vite | ✅ Compilado y desplegado en AWS Amplify |
 | Historial de análisis | Frontend React | ✅ Implementado |
 | Exportación de resultados | CSV y JSON | ✅ Probada |
@@ -100,7 +103,7 @@ El siguiente estado refleja comprobaciones realizadas el **21 de noviembre de 20
 | Exportación CSV | ✅ Validada | Exportación de los 15 comentarios de prueba |
 | Exportación JSON | ✅ Validada | Historial de ejecuciones exportado correctamente |
 | Piloto completo de evaluación | ✅ 90/90 invocaciones completadas | Resultados en [`evaluation/BASELINE_RESULTS.md`](evaluation/BASELINE_RESULTS.md) |
-| Bedrock Nova Lite | ⚠️ Sin autorización | `GetFoundationModelAvailability` devolvió `NOT_AUTHORIZED`; `Converse` devolvió `ValidationException: Operation not allowed` |
+| Bedrock Nova Lite (proveedor alternativo) | ⚠️ Sin autorización | `GetFoundationModelAvailability` devolvió `NOT_AUTHORIZED`; `Converse` devolvió `ValidationException: Operation not allowed` |
 | Prueba integral desde URL pública | ✅ Smoke test exitoso | Se analizó un comentario desde AWS Amplify; el frontend recibió y presentó correctamente la clasificación generada mediante SageMaker. |
 
 ### URL pública
@@ -143,7 +146,7 @@ La respuesta de la API incluye el campo `analysis_status`:
 - `partial`: se completó la clasificación de sentimientos, pero el análisis generativo no estuvo disponible.
 - `demo`: simulación local del frontend; no se realizó inferencia en AWS.
 
-Las respuestas antiguas o externas pueden no incluir este campo opcional. En ese caso, el frontend muestra que el origen no fue informado, en lugar de asumir que se utilizó Bedrock.
+Las respuestas antiguas o externas pueden no incluir este campo opcional. En ese caso, el frontend muestra que el origen no fue informado, en lugar de asumir qué modelo generativo se utilizó. Las respuestas nuevas incluyen además `insights_provider` (`sagemaker` o `bedrock`).
 
 ---
 
@@ -152,7 +155,7 @@ Las respuestas antiguas o externas pueden no incluir este campo opcional. En ese
 La solución está dividida en dos partes independientes:
 
 1. **Frontend:** aplicación React + TypeScript + Vite alojada en AWS Amplify Hosting.
-2. **Backend:** API serverless con API Gateway, Lambda y SageMaker, con una etapa generativa opcional mediante Bedrock.
+2. **Backend:** API serverless con API Gateway, Lambda y SageMaker, con una etapa generativa opcional mediante un LLM en un segundo endpoint de SageMaker (o Bedrock como alternativa).
 
 ```text
 ┌─────────────────────────────────────────────────────────────┐
@@ -183,22 +186,22 @@ La solución está dividida en dos partes independientes:
 │  1. Valida la solicitud                                     │
 │  2. Clasifica cada comentario mediante SageMaker            │
 │  3. Agrega etiquetas y puntuaciones                         │
-│  4. Intenta invocar Bedrock Converse                        │
+│  4. Intenta generar insights con el LLM (SageMaker)         │
 │  5. Devuelve una respuesta completa o parcial               │
 └────────────────┬───────────────────────────┬────────────────┘
-                 │ InvokeEndpoint             │ Converse
+                 │ InvokeEndpoint             │ InvokeEndpoint
                  ▼                            ▼
 ┌──────────────────────────────┐  ┌──────────────────────────────┐
-│ AMAZON SAGEMAKER SERVERLESS  │  │ AMAZON BEDROCK               │
+│ AMAZON SAGEMAKER SERVERLESS  │  │ AMAZON SAGEMAKER REAL-TIME   │
 │                              │  │                              │
-│ CardiffNLP RoBERTa           │  │ Amazon Nova Lite             │
-│ 3 categorías de sentimiento  │  │ amazon.nova-lite-v1:0        │
-│                              │  │                              │
+│ CardiffNLP RoBERTa           │  │ Qwen/Qwen2.5-7B-Instruct     │
+│ 3 categorías de sentimiento  │  │ Hugging Face TGI · GPU       │
+│                              │  │ ml.g5.xlarge                 │
 │ negative / neutral /         │  │ Resumen, temas, insights y   │
-│ positive                     │  │ acciones sugeridas           │
+│ positive                     │  │ acciones sugeridas (JSON)    │
 │                              │  │                              │
-│ 3072 MB                      │  │ Autorización de invocación   │
-│ Concurrencia máxima: 5       │  │ pendiente                    │
+│ 3072 MB                      │  │ Alternativa: Bedrock Nova    │
+│ Concurrencia máxima: 5       │  │ (LLM_PROVIDER=bedrock)       │
 └──────────────────────────────┘  └──────────────────────────────┘
 
                  │
@@ -216,8 +219,8 @@ La solución está dividida en dos partes independientes:
 3. API Gateway invoca la función Lambda.
 4. Lambda valida la solicitud y llama a SageMaker una vez por comentario, de forma secuencial.
 5. El adaptador de sentimientos normaliza las etiquetas y puntuaciones del modelo; el backend agrega los resultados.
-6. Lambda intenta generar el análisis mediante Bedrock Converse.
-7. Si Bedrock no está disponible, Lambda devuelve los resultados de sentimientos ya calculados, establece `analysis_status: "partial"` e incluye un mensaje explicativo.
+6. Lambda intenta generar el análisis con el LLM del endpoint de SageMaker, usando como timeout el tiempo que queda antes de los ~27 s de presupuesto de la respuesta.
+7. Si el LLM no está disponible, falla o no queda tiempo suficiente, Lambda devuelve los resultados de sentimientos ya calculados, establece `analysis_status: "partial"` e incluye un mensaje explicativo.
 8. El frontend muestra el origen y el estado informados por la respuesta.
 
 ### Consideraciones sobre la latencia serverless
@@ -240,7 +243,8 @@ El frontend realiza actualmente un único reintento después de recibir un HTTP 
 | Amazon SageMaker | Aloja el clasificador de sentimientos mediante un endpoint Serverless | ✅ Activo y probado |
 | AWS Lambda | Valida, orquesta, agrega y devuelve los resultados | ✅ Activa y probada |
 | Amazon API Gateway | Expone el endpoint REST `POST /analyze` | ✅ Activo y probado |
-| Amazon Bedrock | Análisis generativo opcional mediante Converse | ⚠️ Autorización de invocación pendiente |
+| Amazon SageMaker (tiempo real, GPU) | Aloja el LLM Qwen2.5-7B-Instruct para los insights generativos | ⚠️ Definido en CDK; despliegue pendiente |
+| Amazon Bedrock | Proveedor generativo alternativo mediante Converse | ⚠️ Autorización de invocación pendiente |
 | Amazon CloudWatch Logs | Registros de ejecución y diagnóstico de Lambda | ✅ Configurado |
 | Amazon CloudWatch Dashboard | Panel de monitoreo de la aplicación | ✅ Configurado |
 | Amazon CloudWatch Alarms | Alarma operativa para errores de Lambda | ✅ Configurada |
@@ -275,7 +279,27 @@ El frontend realiza actualmente un único reintento después de recibir un HTTP 
 
 El modelo base está orientado al inglés. Los resultados en español incluidos en este repositorio son una prueba exploratoria de transferencia entre idiomas y **no deben interpretarse como soporte validado para español**.
 
-### Modelo generativo en Bedrock
+### Modelo generativo en SageMaker (proveedor por defecto)
+
+- **Modelo:** [`Qwen/Qwen2.5-7B-Instruct`](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct) (licencia Apache 2.0, sin acceso restringido en Hugging Face, multilingüe con soporte de español).
+- **Alojamiento:** endpoint de SageMaker en tiempo real `community-pulse-insights-llm`, instancia `ml.g5.xlarge` (1 GPU NVIDIA A10G de 24 GB).
+- **Contenedor:** Hugging Face TGI (`huggingface-pytorch-tgi-inference:2.7.0-tgi3.3.6-gpu-py311-cu124-ubuntu22.04`).
+- **API:** Messages API de TGI vía `InvokeEndpoint`, con `response_format` de tipo JSON para forzar el esquema `summary` / `main_topics` / `insights` / `suggested_actions`.
+- **Código:** [`backend/lambda/sagemaker_llm_client.py`](backend/lambda/sagemaker_llm_client.py); el proveedor se elige en [`backend/lambda/insights_provider.py`](backend/lambda/insights_provider.py).
+- **Por qué SageMaker y no Serverless Inference:** Serverless Inference no ofrece GPU y un modelo de 7B en CPU no responde dentro del límite de ~29 s de API Gateway.
+
+Variables de entorno de Lambda:
+
+| Variable | Valor por defecto | Uso |
+|---|---|---|
+| `LLM_PROVIDER` | `sagemaker` | `sagemaker` o `bedrock` |
+| `LLM_ENDPOINT_NAME` | `community-pulse-insights-llm` | Endpoint del LLM |
+| `LLM_MAX_NEW_TOKENS` | `700` | Tokens máximos generados |
+| `LLM_MAX_COMMENT_CHARS` | `300` | Recorte de cada comentario dentro del prompt |
+| `LLM_TIMEOUT_SECONDS` | `20` | Timeout si el handler no pasa uno |
+| `LLM_JSON_GRAMMAR` | `true` | `false` desactiva la decodificación guiada por esquema JSON |
+
+### Modelo generativo en Bedrock (proveedor alternativo)
 
 - **ID configurado en la aplicación:** `amazon.nova-lite-v1:0`.
 - **API:** Amazon Bedrock Converse.
@@ -779,6 +803,57 @@ El endpoint de API Gateway ya recibió solicitudes válidas y devolvió HTTP 200
 
 La etapa de Bedrock permanece pendiente de autorización.
 
+<a id="despliegue-del-llm-en-sagemaker"></a>
+
+#### Despliegue del LLM en SageMaker
+
+El LLM sustituye a Bedrock como proveedor generativo por defecto. Hay dos formas de desplegarlo.
+
+**Requisito previo — cuota de GPU.** En Service Quotas → Amazon SageMaker, solicita al menos 1 para `ml.g5.xlarge for endpoint usage` en la región del proyecto. Las cuentas nuevas suelen tener esta cuota en 0.
+
+**Opción A — CDK** (cuando el stack esté reconciliado, ver 11.7):
+
+```bash
+cd infrastructure
+export LLM_PROVIDER=sagemaker          # valor por defecto
+export LLM_INSTANCE_TYPE=ml.g5.xlarge  # valor por defecto
+cdk diff && cdk deploy
+```
+
+El stack crea `community-pulse-insights-llm-model`, `community-pulse-insights-llm-config` y el endpoint `community-pulse-insights-llm`, y añade `LLM_PROVIDER` y `LLM_ENDPOINT_NAME` a la Lambda. La primera creación del endpoint tarda aproximadamente entre 10 y 15 minutos (descarga de unos 15 GB de pesos).
+
+**Opción B — AWS CLI** (sin tocar el resto de los recursos desplegados manualmente):
+
+```bash
+REGION=us-east-2
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+SM_ROLE=arn:aws:iam::$ACCOUNT:role/CommunityPulseSageMakerRole
+
+aws sagemaker create-model --region $REGION \
+  --model-name community-pulse-insights-llm-model \
+  --execution-role-arn $SM_ROLE \
+  --primary-container '{"Image":"763104351884.dkr.ecr.us-east-2.amazonaws.com/huggingface-pytorch-tgi-inference:2.7.0-tgi3.3.6-gpu-py311-cu124-ubuntu22.04","Environment":{"HF_MODEL_ID":"Qwen/Qwen2.5-7B-Instruct","SM_NUM_GPUS":"1","MAX_INPUT_TOKENS":"7168","MAX_TOTAL_TOKENS":"8192","MAX_BATCH_PREFILL_TOKENS":"8192"}}'
+
+aws sagemaker create-endpoint-config --region $REGION \
+  --endpoint-config-name community-pulse-insights-llm-config \
+  --production-variants '[{"VariantName":"AllTraffic","ModelName":"community-pulse-insights-llm-model","InstanceType":"ml.g5.xlarge","InitialInstanceCount":1,"ContainerStartupHealthCheckTimeoutInSeconds":900,"ModelDataDownloadTimeoutInSeconds":900}]'
+
+aws sagemaker create-endpoint --region $REGION \
+  --endpoint-name community-pulse-insights-llm \
+  --endpoint-config-name community-pulse-insights-llm-config
+
+aws sagemaker wait endpoint-in-service --region $REGION \
+  --endpoint-name community-pulse-insights-llm
+```
+
+Después, en la Lambda `community-pulse-analyzer`:
+
+1. Permite `sagemaker:InvokeEndpoint` sobre `arn:aws:sagemaker:us-east-2:<ACCOUNT>:endpoint/community-pulse-insights-llm` en el rol `CommunityPulseLambdaRole`.
+2. Sube el nuevo código de `backend/lambda/`, que incluye `insights_provider.py` y `sagemaker_llm_client.py`.
+3. Añade las variables `LLM_PROVIDER=sagemaker` y `LLM_ENDPOINT_NAME=community-pulse-insights-llm` y conserva las existentes. `update-function-configuration --environment` reemplaza todas las variables.
+
+**Validación:** envía 50 comentarios mezclando inglés y español y confirma que la respuesta incluya `analysis_status: "complete"` e `insights_provider: "sagemaker"`. Si la respuesta es `partial`, revisa los logs de Lambda: el handler omite el LLM cuando no quedan al menos 3 s antes del presupuesto de 27 s.
+
 ### 11.6. Consideraciones de seguridad y publicación
 
 La aplicación se encuentra disponible en el dominio HTTPS administrado por Amplify.
@@ -811,7 +886,9 @@ AWS Amplify fue configurado como una aplicación de hosting independiente, conec
 
 Los cargos reales dependen de la región de AWS, el volumen de invocaciones, la configuración del modelo, el tamaño de las solicitudes, los registros y los precios o créditos aplicables al proyecto.
 
-Este repositorio no publica una estimación mensual fija porque el uso real y la autorización actual de Bedrock no se han validado lo suficiente para respaldar esa cifra.
+Este repositorio no publica una estimación mensual fija porque el uso real todavía no se ha validado lo suficiente para respaldar esa cifra.
+
+> ⚠️ **El endpoint del LLM es una instancia GPU que se factura por hora mientras exista, aunque no reciba tráfico.** Consulta el precio de `ml.g5.xlarge` en tu región en la [página de precios de SageMaker](https://aws.amazon.com/sagemaker/pricing/) y elimina el endpoint cuando no lo uses.
 
 Principales factores de costo:
 
@@ -819,7 +896,8 @@ Principales factores de costo:
 - **SageMaker Serverless:** solicitudes de inferencia y memoria configurada. La reducción de capacidad a cero puede introducir latencia por arranque en frío. La concurrencia aprovisionada puede reducir esos arranques, pero agrega un costo continuo y no está habilitada en la configuración validada.
 - **Lambda:** cantidad de solicitudes, duración de ejecución, memoria y transferencia de datos.
 - **API Gateway:** solicitudes a la API y transferencia de datos.
-- **Bedrock:** consumo de tokens de entrada y salida una vez autorizada la invocación del modelo.
+- **SageMaker en tiempo real (LLM):** horas de instancia `ml.g5.xlarge` mientras el endpoint esté activo, independientemente del número de solicitudes.
+- **Bedrock (si se usa como alternativa):** consumo de tokens de entrada y salida una vez autorizada la invocación del modelo.
 - **CloudWatch:** ingesta y retención de registros, además de los recursos de monitoreo que se configuren por separado.
 
 Prácticas operativas recomendadas:
@@ -834,6 +912,14 @@ Prácticas operativas recomendadas:
 ---
 
 ## 13. 🗑️ Limpieza de recursos
+
+> ⚠️ **Primero el endpoint del LLM:** `community-pulse-insights-llm` se factura por hora mientras exista. Para detener el costo sin borrar el resto:
+>
+> ```bash
+> aws sagemaker delete-endpoint --endpoint-name community-pulse-insights-llm
+> ```
+>
+> Para volver a crearlo, basta con `create-endpoint` usando la misma configuración `community-pulse-insights-llm-config`. Mientras no exista, Lambda devuelve respuestas `partial`.
 
 El stack de CDK puede administrar los recursos declarados en su código de infraestructura, pero los recursos modificados manualmente y los que estén fuera del stack deben revisarse por separado.
 
@@ -887,13 +973,14 @@ Conserva la copia de seguridad de Lambda hasta que ya no necesites la posibilida
 ### Próximos pasos priorizados
 
 1. **Validar la aplicación pública:** abrir el dominio de Amplify, cargar comentarios de prueba y confirmar desde el navegador que las solicitudes llegan a API Gateway. Revisar CORS y la pestaña Network de las herramientas de desarrollo.
-2. **Resolver la autorización de Bedrock:** trabajar con AWS Support para investigar `NOT_AUTHORIZED`, el error `Operation not allowed` y la cuota diaria aplicada de cero para Nova Lite.
-3. **Evaluar un modelo multilingüe candidato:** ejecutar el mismo piloto de 90 registros, informar las métricas por idioma y comparar con el baseline actual antes de cambiar el modelo.
-4. **Reconciliar CDK y los recursos desplegados:** incorporar los cambios manuales de SageMaker y Lambda a un flujo de infraestructura revisado y reproducible.
-5. **Mejorar la resiliencia de la API:** evaluar una arquitectura asíncrona con trabajos y consulta de estado (*polling*) o una estrategia de timeout Regional compatible para lotes grandes y arranques en frío.
-6. **Optimizar el bundle del frontend:** investigar la división del código para resolver la advertencia actual de tamaño de fragmento de Vite.
-7. **Ampliar la calidad de la evaluación:** sustituir o complementar los ejemplos sintéticos con comentarios consentidos y desidentificados, anotados de forma independiente por varios revisores, con adjudicación de desacuerdos y un conjunto de prueba separado.
-8. **Reforzar la publicación:** evaluar un dominio personalizado, AWS WAF y otras medidas de protección antes de considerar el servicio preparado para un entorno de producción más exigente.
+2. **Desplegar y validar el LLM en SageMaker:** solicitar la cuota de `ml.g5.xlarge for endpoint usage`, desplegar el endpoint, medir la latencia con 50 comentarios y comparar la calidad de los insights en inglés y español.
+3. **(Opcional) Resolver la autorización de Bedrock:** trabajar con AWS Support para investigar `NOT_AUTHORIZED`, el error `Operation not allowed` y la cuota diaria aplicada de cero para Nova Lite.
+4. **Evaluar un modelo multilingüe candidato:** ejecutar el mismo piloto de 90 registros, informar las métricas por idioma y comparar con el baseline actual antes de cambiar el modelo.
+5. **Reconciliar CDK y los recursos desplegados:** incorporar los cambios manuales de SageMaker y Lambda a un flujo de infraestructura revisado y reproducible.
+6. **Mejorar la resiliencia de la API:** evaluar una arquitectura asíncrona con trabajos y consulta de estado (*polling*) o una estrategia de timeout Regional compatible para lotes grandes y arranques en frío.
+7. **Optimizar el bundle del frontend:** investigar la división del código para resolver la advertencia actual de tamaño de fragmento de Vite.
+8. **Ampliar la calidad de la evaluación:** sustituir o complementar los ejemplos sintéticos con comentarios consentidos y desidentificados, anotados de forma independiente por varios revisores, con adjudicación de desacuerdos y un conjunto de prueba separado.
+9. **Reforzar la publicación:** evaluar un dominio personalizado, AWS WAF y otras medidas de protección antes de considerar el servicio preparado para un entorno de producción más exigente.
 
 ---
 

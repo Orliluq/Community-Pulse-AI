@@ -38,7 +38,7 @@ export const ArchitectureViewer: React.FC = () => {
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Hybrid pipeline marrying specialized Machine Learning (SageMaker) with Generative AI (Bedrock Converse)
+              Hybrid pipeline marrying specialized Machine Learning (SageMaker) with Generative AI (LLM on SageMaker)
             </p>
           </div>
 
@@ -95,9 +95,9 @@ export const ArchitectureViewer: React.FC = () => {
               <div className="bg-purple-50 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-500/30 p-2.5 rounded-xl text-center">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold uppercase text-purple-600 dark:text-purple-400">Generative AI</span>
-                  <span className="text-[10px] text-purple-700 dark:text-purple-400 font-mono">Converse API</span>
+                  <span className="text-[10px] text-purple-700 dark:text-purple-400 font-mono">TGI · GPU</span>
                 </div>
-                <div className="font-bold text-purple-900 dark:text-purple-200 text-xs mt-0.5">Amazon Bedrock Nova Lite</div>
+                <div className="font-bold text-purple-900 dark:text-purple-200 text-xs mt-0.5">SageMaker LLM · Qwen2.5-7B</div>
               </div>
             </div>
 
@@ -123,17 +123,17 @@ export const ArchitectureViewer: React.FC = () => {
           </div>
         </div>
 
-        {/* Card 2: Amazon Bedrock Nova Lite */}
+        {/* Card 2: LLM on SageMaker */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 transition-colors shadow-xs">
           <div className="w-8 h-8 rounded-lg bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/20 flex items-center justify-center text-purple-600 dark:text-purple-400">
             <Sparkles className="w-4 h-4" />
           </div>
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">Amazon Bedrock Nova Lite</h3>
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">LLM on SageMaker Real-Time</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            Uses the low-latency Bedrock Converse API with enforced JSON schema output to produce executive summaries, key trends, and concrete action points for community teams.
+            Serves the open-weight Qwen2.5-7B-Instruct model with Hugging Face TGI on a GPU endpoint, using JSON-grammar decoding to produce executive summaries, key trends, and concrete action points (multilingual, incl. Spanish).
           </p>
           <div className="pt-1 text-[11px] text-purple-700 dark:text-purple-400/90 font-mono flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3" /> amazon.nova-lite-v1:0
+            <CheckCircle2 className="w-3 h-3" /> Qwen/Qwen2.5-7B-Instruct
           </div>
         </div>
 
@@ -144,7 +144,7 @@ export const ArchitectureViewer: React.FC = () => {
           </div>
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">Full-Stack Observability</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            Includes CloudWatch Logs and Metrics for request latencies, cold start monitoring, and token consumption tracking across both SageMaker and Bedrock services.
+            Includes CloudWatch Logs and Metrics for request latencies, cold start monitoring, and token consumption tracking across both SageMaker endpoints.
           </p>
           <div className="pt-1 text-[11px] text-amber-700 dark:text-amber-400/90 font-mono flex items-center gap-1">
             <CheckCircle2 className="w-3 h-3" /> CloudWatch Alarms & Metrics

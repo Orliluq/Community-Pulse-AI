@@ -354,7 +354,6 @@ class CommunityPulseStack(Stack):
         model = sagemaker.CfnModel(
             self,
             "InsightsLlmModel",
-            model_name="community-pulse-insights-llm-model",
             execution_role_arn=execution_role.role_arn,
             primary_container=sagemaker.CfnModel.ContainerDefinitionProperty(
                 image=LLM_TGI_IMAGE_URI,
@@ -373,11 +372,10 @@ class CommunityPulseStack(Stack):
         config = sagemaker.CfnEndpointConfig(
             self,
             "InsightsLlmEndpointConfig",
-            endpoint_config_name="community-pulse-insights-llm-config",
             production_variants=[
                 sagemaker.CfnEndpointConfig.ProductionVariantProperty(
                     variant_name="AllTraffic",
-                    model_name=model.model_name,
+                    model_name=model.attr_model_name,
                     instance_type=instance_type,
                     initial_instance_count=1,
                     initial_variant_weight=1.0,
@@ -396,7 +394,7 @@ class CommunityPulseStack(Stack):
             self,
             "InsightsLlmEndpoint",
             endpoint_name=LLM_ENDPOINT_NAME,
-            endpoint_config_name=config.endpoint_config_name,
+            endpoint_config_name=config.attr_endpoint_config_name,
         )
         endpoint.add_dependency(config)
 

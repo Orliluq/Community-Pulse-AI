@@ -820,7 +820,7 @@ export LLM_INSTANCE_TYPE=ml.g5.xlarge  # valor por defecto
 cdk diff && cdk deploy
 ```
 
-El stack crea `community-pulse-insights-llm-model`, `community-pulse-insights-llm-config` y el endpoint `community-pulse-insights-llm`, y añade `LLM_PROVIDER` y `LLM_ENDPOINT_NAME` a la Lambda. La primera creación del endpoint tarda aproximadamente entre 10 y 15 minutos (descarga de unos 15 GB de pesos).
+El stack crea el modelo y la configuración del endpoint (con nombres generados por CloudFormation, para que cambiar `LLM_INSTANCE_TYPE` pueda reemplazarlos) y el endpoint `community-pulse-insights-llm`, y añade `LLM_PROVIDER` y `LLM_ENDPOINT_NAME` a la Lambda. La primera creación del endpoint tarda aproximadamente entre 10 y 15 minutos (descarga de unos 15 GB de pesos).
 
 **Opción B — AWS CLI** (sin tocar el resto de los recursos desplegados manualmente):
 
@@ -919,7 +919,7 @@ Prácticas operativas recomendadas:
 > aws sagemaker delete-endpoint --endpoint-name community-pulse-insights-llm
 > ```
 >
-> Para volver a crearlo, basta con `create-endpoint` usando la misma configuración `community-pulse-insights-llm-config`. Mientras no exista, Lambda devuelve respuestas `partial`.
+> Para volver a crearlo, basta con `create-endpoint` usando la misma configuración de endpoint (`community-pulse-insights-llm-config` si se creó con la CLI; con CDK, la que aparece en `aws sagemaker list-endpoint-configs`). Mientras no exista, Lambda devuelve respuestas `partial`.
 
 El stack de CDK puede administrar los recursos declarados en su código de infraestructura, pero los recursos modificados manualmente y los que estén fuera del stack deben revisarse por separado.
 

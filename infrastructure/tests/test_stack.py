@@ -70,6 +70,19 @@ def test_llm_endpoint_uses_gpu_instance(template):
     })
 
 
+def test_llm_model_and_config_names_are_generated(template):
+    for resource_type, name_key in (
+        ("AWS::SageMaker::Model", "ModelName"),
+        ("AWS::SageMaker::EndpointConfig", "EndpointConfigName"),
+    ):
+        llm_resources = [
+            r for r in template.find_resources(resource_type).values()
+            if "TGI" in str(r) or "tgi" in str(r) or "ml.g5" in str(r)
+        ]
+        assert llm_resources
+        assert all(name_key not in r["Properties"] for r in llm_resources)
+
+
 def test_lambda_points_to_llm_endpoint(template):
     template.has_resource_properties("AWS::Lambda::Function", {
         "Environment": {

@@ -460,7 +460,7 @@ No incluyas en Git claves de acceso de AWS, tokens de sesión, configuraciones l
 Crea `frontend/.env.local`:
 
 ```env
-VITE_API_URL=https://jcnyqrggyj.execute-api.us-east-2.amazonaws.com/prod
+VITE_API_URL=https://<api-id>.execute-api.us-east-2.amazonaws.com/prod
 ```
 
 Utiliza la URL base de la API terminada en `/prod`, **sin** `/analyze`; el frontend agrega `/analyze` automáticamente.
@@ -479,7 +479,7 @@ La aplicación publicada utiliza estas variables:
 |---|---|
 | `AMPLIFY_DIFF_DEPLOY` | `false` |
 | `AMPLIFY_MONOREPO_APP_ROOT` | `frontend` |
-| `VITE_API_URL` | `https://jcnyqrggyj.execute-api.us-east-2.amazonaws.com/prod` |
+| `VITE_API_URL` | `https://<api-id>.execute-api.us-east-2.amazonaws.com/prod` |
 
 La variable `VITE_API_URL` permite que el frontend publicado se comunique con Amazon API Gateway.
 
@@ -509,10 +509,22 @@ Reinicia el servidor de desarrollo después de modificar `.env.local` para que V
 ```bash
 cd frontend
 npm run lint
+npm test
 npm run build
 ```
 
-`npm run lint` ejecuta la verificación de TypeScript (`tsc --noEmit`).
+`npm run lint` ejecuta la verificación de TypeScript (`tsc --noEmit`). `npm test` ejecuta Vitest: validación de respuestas de la API, modelo del informe imprimible, motor local, reintento ante 504 y renderizado del informe tipo revista.
+
+### Informe imprimible tipo revista
+
+El botón **Print Report** genera un informe A4 de cuatro secciones (`frontend/src/components/PrintReport.tsx`):
+
+1. **Portada:** titular según el tono, sentimiento neto, KPIs, barra de distribución, ficha de la consulta (título, fecha, comentarios enviados, estado, ruta, modelos, umbral de confianza) e índice.
+2. **The Story Behind the Numbers:** resumen ejecutivo, temas, insights, acciones recomendadas y cita destacada. Si el LLM no respondió, se indica explícitamente.
+3. **Data Desk:** tabla por categoría (cantidad, porcentaje, confianza media, comentario más representativo) e historial de la sesión.
+4. **Every Voice, Classified:** todos los comentarios con sentimiento y confianza, marcando los que están bajo el umbral.
+
+El informe valida la coherencia de la respuesta (conteos, porcentajes, etiquetas) y muestra un aviso si algo no cuadra. Nunca imprime URLs de API ni ARNs.
 
 La compilación de producción se completó correctamente durante la validación. Actualmente Vite muestra una advertencia no bloqueante: un fragmento JavaScript minificado supera los 500 kB. La división del código (*code splitting*) queda como una optimización futura.
 
@@ -531,10 +543,24 @@ La versión alojada en AWS Amplify está disponible en:
 Desde la raíz del repositorio:
 
 ```bash
-pytest backend/tests -q
+pytest backend/tests infrastructure/tests -q
 ```
 
-**Validado el 21 de noviembre de 2026:** 61 pruebas superadas.
+Incluye handler, clientes de SageMaker (sentimiento y LLM), proveedor de insights, síntesis de CDK y el script de validación en AWS (con mocks). Las pruebas en vivo de `backend/tests/test_live_aws.py` se omiten salvo que se defina `CP_LIVE_AWS=1`.
+
+### Validar el despliegue y la inferencia real en AWS
+
+Requiere credenciales del proyecto en `us-east-2`. El LLM corre en una GPU que se cobra por hora.
+
+```bash
+export AWS_REGION=us-east-2
+export CP_API_URL="<URL de la API, sin publicarla>"   # opcional: activa la prueba de extremo a extremo
+python scripts/validate_aws_deployment.py --report aws-validation.json
+# o como pruebas:
+CP_LIVE_AWS=1 pytest backend/tests/test_live_aws.py -v
+```
+
+El script comprueba: credenciales y región, estado del stack de CloudFormation, ambos endpoints `InService` (el LLM en una instancia GPU), inferencia real de sentimiento, inferencia real del LLM con 10 comentarios bilingües y con 50 comentarios (contrato JSON estricto y latencia ≤ 20 s), y, si hay `CP_API_URL`, la API completa (`complete` + `sagemaker`, < 29 s) y el rechazo con HTTP 400 de entradas inválidas. Toda la salida pasa por un filtro que elimina ARNs, números de cuenta, URLs y hosts de API.
 
 ### Validar el conjunto de evaluación sin llamadas a AWS
 
@@ -628,7 +654,7 @@ Esta prueba constituye un smoke test funcional de un único comentario. No repre
 ### Endpoint
 
 ```text
-POST https://jcnyqrggyj.execute-api.us-east-2.amazonaws.com/prod/analyze
+POST https://<api-id>.execute-api.us-east-2.amazonaws.com/prod/analyze
 Content-Type: application/json
 ```
 
@@ -650,7 +676,7 @@ El backend acepta entre 1 y 50 comentarios no vacíos, con un máximo de 2.000 c
 ```bash
 curl --http1.1 --tlsv1.2 --max-time 40 \
   -X POST \
-  "https://jcnyqrggyj.execute-api.us-east-2.amazonaws.com/prod/analyze" \
+  "https://<api-id>.execute-api.us-east-2.amazonaws.com/prod/analyze" \
   -H "Content-Type: application/json" \
   -d '{
     "comments": [
@@ -750,7 +776,7 @@ https://main.d3kbp6sdt6ba8z.amplifyapp.com
 ```env
 AMPLIFY_DIFF_DEPLOY=false
 AMPLIFY_MONOREPO_APP_ROOT=frontend
-VITE_API_URL=https://jcnyqrggyj.execute-api.us-east-2.amazonaws.com/prod
+VITE_API_URL=https://<api-id>.execute-api.us-east-2.amazonaws.com/prod
 ```
 
 La variable `AMPLIFY_MONOREPO_APP_ROOT` identifica la carpeta del frontend dentro del monorepo. El backend no se construye desde esta configuración de hosting.
@@ -793,7 +819,7 @@ AWS Amplify quedó conectado a la rama `main`. Las actualizaciones posteriores d
 Los recursos de backend validados se encuentran en `us-east-2`:
 
 - API Gateway REST API: `community-pulse-api`.
-- Endpoint de API Gateway: `https://jcnyqrggyj.execute-api.us-east-2.amazonaws.com/prod`.
+- Endpoint de API Gateway: `https://<api-id>.execute-api.us-east-2.amazonaws.com/prod`.
 - Ruta de análisis: `/analyze`.
 - Función Lambda: `community-pulse-analyzer`.
 - Endpoint SageMaker: `community-pulse-sentiment`.

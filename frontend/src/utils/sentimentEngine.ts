@@ -1,4 +1,5 @@
 import { AnalysisResponse, CommentResult, SentimentLabel } from '../types';
+import { assertAnalysisShape } from './reportModel';
 
 // Lexicon for Twitter-RoBERTa 3-class sentiment estimation
 const POSITIVE_PATTERNS = [
@@ -214,7 +215,7 @@ for (let attempt = 0; attempt < 2; attempt++) {
     );
   }
 
-  return await res.json() as AnalysisResponse;
+  return assertAnalysisShape(await res.json());
 }
 
 throw new Error('Analysis failed after retrying the API request.');

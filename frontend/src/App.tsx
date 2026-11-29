@@ -9,6 +9,7 @@ import { CommentList } from './components/CommentList';
 import { ArchitectureViewer } from './components/ArchitectureViewer';
 import { CodeExplorer } from './components/CodeExplorer';
 import { ApiSettingsModal } from './components/ApiSettingsModal';
+import { PrintReport } from './components/PrintReport';
 import { AnalysisResponse, AnalysisSessionPoint, AppSettings } from './types';
 import { DEFAULT_SAMPLE_COMMENTS } from './data/sampleComments';
 import { processCommentsPipeline } from './utils/sentimentEngine';
@@ -140,6 +141,7 @@ export default function App() {
         const res = await processCommentsPipeline(DEFAULT_SAMPLE_COMMENTS, settings.customApiUrl);
         if (isMounted) {
           setAnalysisResult(res);
+          setCurrentRunTitle(`Initial Survey (${res.total_comments} comments)`);
           // Only append to history if there is no pre-existing saved history from previous session
           setSessionHistory((prev) => {
             if (prev.length === 0) {
@@ -300,7 +302,7 @@ export default function App() {
     <div
       className={`min-h-screen ${
         theme === 'dark' ? 'dark bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
-      } flex flex-col antialiased selection:bg-indigo-500 selection:text-white transition-colors duration-200`}
+      } print-clean flex flex-col antialiased selection:bg-indigo-500 selection:text-white transition-colors duration-200`}
     >
       {/* Navigation Header */}
       <Header
@@ -313,36 +315,8 @@ export default function App() {
       />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 no-print">
         
-        {/* Printable Official Document Header (Visible ONLY during print) */}
-        {analysisResult && (
-          <div className="print-only mb-6 border-b-2 border-slate-400 pb-4">
-            <div className="flex justify-between items-start">
-              <div>
-                <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Community Pulse AI</h1>
-                <p className="text-sm text-slate-700 font-medium">Executive Sentiment Analysis & AI Intelligence Report</p>
-                <p className="text-xs text-slate-500 mt-1">
-                  Run Note: <strong>{currentRunTitle}</strong> • Generated: {new Date().toLocaleString()} • Pipeline: CardiffNLP RoBERTa on SageMaker + Qwen2.5-7B-Instruct LLM on SageMaker Lite
-                </p>
-              </div>
-              <div className="text-right">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Report Metrics</div>
-                <div className="text-base font-bold text-indigo-800">{analysisResult.total_comments} Total Comments</div>
-                <div className="text-xs text-slate-700 font-semibold">
-                  Net Sentiment Score:{' '}
-                  <span className="font-mono">
-                    {Math.round(analysisResult.positive_pct - analysisResult.negative_pct) > 0
-                      ? `+${Math.round(analysisResult.positive_pct - analysisResult.negative_pct)}`
-                      : Math.round(analysisResult.positive_pct - analysisResult.negative_pct)}{' '}
-                    pts
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* TAB 1: Pulse Analysis */}
         {currentTab === 'analysis' && (
           <div className="space-y-8">
@@ -561,6 +535,20 @@ export default function App() {
         )}
 
       </main>
+
+      {analysisResult && (
+        <PrintReport
+          result={analysisResult}
+          context={{
+            runTitle: currentRunTitle,
+            generatedAt: new Date(),
+            usingCustomApi: !!settings.customApiUrl,
+            filterLowConfidence: settings.filterLowConfidence,
+            confidenceThreshold: settings.confidenceThreshold,
+            history: sessionHistory,
+          }}
+        />
+      )}
 
       {/* Footer */}
       <footer className="border-t border-slate-200 dark:border-slate-900 bg-white/80 dark:bg-slate-950/60 py-6 text-center text-xs text-slate-500 no-print transition-colors">

@@ -250,7 +250,7 @@
   border-bottom: 1.5px solid var(--mag-ink);
   padding: 1.5mm 2mm;
 }
-.mag-table td { border-bottom: 1px solid var(--mag-rule); padding: 1.8mm 2mm; vertical-align: top; }
+.mag-table td { border-bottom: 1px solid var(--mag-rule); padding: 1.8mm 2mm; vertical-align: top; overflow-wrap: anywhere; }
 .mag-table tr { break-inside: avoid; page-break-inside: avoid; }
 .mag-table thead { display: table-header-group; }
 .mag-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

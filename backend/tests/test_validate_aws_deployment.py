@@ -170,3 +170,9 @@ def test_main_all_checks_pass(capsys):
     ), patch.object(v, "check_api_rejects_invalid", return_value="ok"):
         assert v.main(["--api-url", "https://example.test/prod"]) == 0
     assert "10 passed, 0 failed, 0 skipped" in capsys.readouterr().out
+
+
+def test_sentiment_inference_accepts_raw_label_ids():
+    raw = [{"label": "LABEL_2", "score": 0.98}, {"label": "LABEL_0", "score": 0.95}]
+    with patch("sagemaker_client.classify_batch", return_value=raw):
+        assert "2 comments classified correctly" in v.check_sentiment_inference("us-east-2")

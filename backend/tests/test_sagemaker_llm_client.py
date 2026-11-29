@@ -157,3 +157,7 @@ class TestGenerateAnalysis:
         client = sagemaker_llm_client._get_client(9)
         assert client.meta.config.read_timeout == 9
         assert sagemaker_llm_client._get_client(9) is client
+
+    def test_client_does_not_retry(self):
+        client = sagemaker_llm_client._get_client(9)
+        assert client.meta.config.retries["total_max_attempts"] == 1

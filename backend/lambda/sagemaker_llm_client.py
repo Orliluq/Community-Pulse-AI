@@ -79,7 +79,7 @@ def _get_client(timeout_seconds: int):
             config=Config(
                 connect_timeout=5,
                 read_timeout=timeout_seconds,
-                retries={"max_attempts": 1, "mode": "standard"},
+                retries={"total_max_attempts": 1, "mode": "standard"},
             ),
         )
     return _clients[timeout_seconds]

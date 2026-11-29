@@ -5,6 +5,7 @@ import { makeResponse } from './fixtures';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -27,6 +28,7 @@ describe('built-in engine', () => {
   });
 
   it('returns a consistent demo response', async () => {
+    vi.stubEnv('VITE_API_URL', '');
     const res = await processCommentsPipeline(['The park is wonderful', 'Potholes everywhere', 'Hours are okay']);
     expect(res.analysis_status).toBe('demo');
     expect(validateAnalysisResponse(res)).toEqual([]);

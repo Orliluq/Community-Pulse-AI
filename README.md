@@ -16,7 +16,8 @@
 *Diseñado y desarrollado por Orli Dun*
 
 ![Estado del proyecto](https://img.shields.io/badge/Estado-Desplegado_en_AWS-2E8B57?style=for-the-badge)
-![Pruebas backend](https://img.shields.io/badge/Pruebas_backend-61_superadas-2E8B57?style=for-the-badge)
+![Pruebas backend](https://img.shields.io/badge/Pruebas_backend%2FCDK-117_superadas-2E8B57?style=for-the-badge)
+![Pruebas frontend](https://img.shields.io/badge/Pruebas_frontend-36_superadas-2E8B57?style=for-the-badge)
 ![Evaluación](https://img.shields.io/badge/Piloto_SageMaker-90_registros-3178C6?style=for-the-badge)
 ![Licencia](https://img.shields.io/badge/Licencia-MIT-blue?style=for-the-badge)
 
@@ -96,7 +97,8 @@ El siguiente estado refleja comprobaciones realizadas el **21 de noviembre de 20
 | Endpoint de SageMaker | ✅ `InService` | Serverless, 3072 MB y concurrencia máxima de 5 |
 | Clasificación de sentimientos | ✅ Funciona | Una prueba con dos comentarios devolvió uno positivo y uno negativo |
 | Fallback de Lambda | ✅ Funciona | La respuesta incluye `analysis_status: "partial"` cuando Bedrock falla |
-| Pruebas backend | ✅ 61 superadas | `pytest backend/tests -q` |
+| Pruebas backend y CDK | ✅ 117 superadas, 9 omitidas (en vivo) | `pytest backend/tests infrastructure/tests -q` (29 nov 2026) |
+| Pruebas frontend | ✅ 36 superadas | `npm test` (Vitest, 29 nov 2026) |
 | Verificación de tipos frontend | ✅ Superada | `npm run lint` (`tsc --noEmit`) |
 | Compilación de producción frontend | ✅ Superada | `npm run build` |
 | Despliegue frontend | ✅ Completado | AWS Amplify, rama `main`, compilación automática |
@@ -105,6 +107,21 @@ El siguiente estado refleja comprobaciones realizadas el **21 de noviembre de 20
 | Piloto completo de evaluación | ✅ 90/90 invocaciones completadas | Resultados en [`evaluation/BASELINE_RESULTS.md`](evaluation/BASELINE_RESULTS.md) |
 | Bedrock Nova Lite (proveedor alternativo) | ⚠️ Sin autorización | `GetFoundationModelAvailability` devolvió `NOT_AUTHORIZED`; `Converse` devolvió `ValidationException: Operation not allowed` |
 | Prueba integral desde URL pública | ✅ Smoke test exitoso | Se analizó un comentario desde AWS Amplify; el frontend recibió y presentó correctamente la clasificación generada mediante SageMaker. |
+| LLM en SageMaker (Qwen2.5-7B-Instruct) | 🟡 Implementado, sin desplegar | Código, CDK y pruebas con mocks listos; falta la cuota de GPU y el despliegue |
+| Validación en vivo del LLM y del endpoint | ⏳ Pendiente de ejecutar | `python scripts/validate_aws_deployment.py` (requiere credenciales del proyecto) |
+| Informe imprimible tipo revista | ✅ Validado | Renderizado a PDF con API simulada y con el motor local; pruebas de Vitest |
+
+### Cambios del 29 de noviembre de 2026
+
+| Área | Cambio | Validación |
+|---|---|---|
+| IA generativa | Bedrock reemplazado por Qwen2.5-7B-Instruct en un endpoint de SageMaker con GPU (`LLM_PROVIDER=sagemaker`); Bedrock queda como alternativa (`LLM_PROVIDER=bedrock`). | Pruebas unitarias con mocks: payload, parseo de respuestas TGI, timeout, sin reintentos, respuesta parcial |
+| Tiempo de respuesta | La Lambda reserva un presupuesto de 27 s y pasa el tiempo restante como timeout del LLM; si quedan menos de 3 s devuelve solo sentimientos (`partial`). | Pruebas del handler |
+| Infraestructura (CDK) | Modelo, configuración y endpoint del LLM en `ml.g5.xlarge` (configurable con `LLM_INSTANCE_TYPE`); nombres generados por CloudFormation para permitir cambiar la GPU. | Pruebas de síntesis de CDK |
+| Informe imprimible | Nuevo informe A4 tipo revista: portada con KPIs y ficha de la consulta, resumen e insights, tabla por categoría con historial, y anexo con todos los comentarios. | Pruebas de renderizado y PDF de muestra |
+| Validación de respuestas | El frontend rechaza respuestas de la API mal formadas y el informe avisa si conteos, porcentajes o etiquetas no cuadran. | Pruebas de `reportModel` y `sentimentEngine` |
+| Validación en AWS | Script `scripts/validate_aws_deployment.py` y pruebas `backend/tests/test_live_aws.py` (`CP_LIVE_AWS=1`) para validar el despliegue y la inferencia real. La salida oculta ARNs, cuentas y URLs. | Lógica probada con mocks; pendiente la ejecución en vivo |
+| Seguridad | La URL de API Gateway del README se reemplazó por un marcador (`https://<api-id>...`). | Revisión del diff |
 
 ### URL pública
 
@@ -397,6 +414,18 @@ git clone https://github.com/Orliluq/Community-Pulse-AI.git
 cd Community-Pulse-AI
 ```
 
+### Traer los últimos cambios a un clon existente
+
+```bash
+cd Community-Pulse-AI
+git fetch origin
+git checkout main
+git pull origin main
+# Mientras el PR #2 no esté fusionado, sus cambios están en esta rama:
+git checkout devin/1795978576-sagemaker-llm-insights
+git pull origin devin/1795978576-sagemaker-llm-insights
+```
+
 ### Entorno de pruebas del backend
 
 Desde la raíz del repositorio:
@@ -412,8 +441,11 @@ source .venv/bin/activate
 
 python -m pip install --upgrade pip
 python -m pip install -r backend/lambda/requirements.txt
+python -m pip install -r infrastructure/requirements.txt
 python -m pip install pytest
 ```
+
+Las pruebas de CDK sintetizan el stack y necesitan Node.js en el `PATH`.
 
 ### Dependencias del frontend
 
@@ -547,6 +579,16 @@ pytest backend/tests infrastructure/tests -q
 ```
 
 Incluye handler, clientes de SageMaker (sentimiento y LLM), proveedor de insights, síntesis de CDK y el script de validación en AWS (con mocks). Las pruebas en vivo de `backend/tests/test_live_aws.py` se omiten salvo que se defina `CP_LIVE_AWS=1`.
+
+### Validación final local (todo en un paso)
+
+```bash
+# Desde la raíz, con el entorno virtual activado
+pytest backend/tests infrastructure/tests -q
+cd frontend && npm run lint && npm test && npm run build && cd ..
+```
+
+Resultado esperado: `117 passed, 9 skipped` (las 9 omitidas son las pruebas en vivo), `36 passed` en Vitest y la compilación de Vite terminada.
 
 ### Validar el despliegue y la inferencia real en AWS
 
@@ -999,7 +1041,7 @@ Conserva la copia de seguridad de Lambda hasta que ya no necesites la posibilida
 ### Próximos pasos priorizados
 
 1. **Validar la aplicación pública:** abrir el dominio de Amplify, cargar comentarios de prueba y confirmar desde el navegador que las solicitudes llegan a API Gateway. Revisar CORS y la pestaña Network de las herramientas de desarrollo.
-2. **Desplegar y validar el LLM en SageMaker:** solicitar la cuota de `ml.g5.xlarge for endpoint usage`, desplegar el endpoint, medir la latencia con 50 comentarios y comparar la calidad de los insights en inglés y español.
+2. **Desplegar y validar el LLM en SageMaker:** solicitar la cuota de `ml.g5.xlarge for endpoint usage`, desplegar el endpoint y ejecutar `python scripts/validate_aws_deployment.py`, que mide la latencia con 50 comentarios y valida los insights con comentarios en inglés y español.
 3. **(Opcional) Resolver la autorización de Bedrock:** trabajar con AWS Support para investigar `NOT_AUTHORIZED`, el error `Operation not allowed` y la cuota diaria aplicada de cero para Nova Lite.
 4. **Evaluar un modelo multilingüe candidato:** ejecutar el mismo piloto de 90 registros, informar las métricas por idioma y comparar con el baseline actual antes de cambiar el modelo.
 5. **Reconciliar CDK y los recursos desplegados:** incorporar los cambios manuales de SageMaker y Lambda a un flujo de infraestructura revisado y reproducible.

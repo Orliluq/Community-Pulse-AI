@@ -124,3 +124,47 @@ class TestSuccessfulFlow:
         assert body["main_topics"] == ["Parks", "Traffic"]
         assert len(body["insights"]) == 2
         assert len(body["suggested_actions"]) == 2
+
+
+class TestGenerativeInsights:
+    @patch("handler.get_provider", return_value="sagemaker")
+    @patch("handler.generate_analysis")
+    @patch("handler.classify_batch")
+    def test_complete_reports_provider(self, mock_classify, mock_generate, _mock_provider):
+        mock_classify.return_value = MOCK_SENTIMENT_RESULTS
+        mock_generate.return_value = MOCK_ANALYSIS
+
+        response = lambda_handler(_make_event(["Great park!", "Terrible traffic."]), _make_context())
+        body = json.loads(response["body"])
+
+        assert body["analysis_status"] == "complete"
+        assert body["insights_provider"] == "sagemaker"
+        timeout = mock_generate.call_args.kwargs["timeout_seconds"]
+        assert 0 < timeout <= 27
+
+    @patch("handler.get_provider", return_value="sagemaker")
+    @patch("handler.generate_analysis", side_effect=RuntimeError("endpoint down"))
+    @patch("handler.classify_batch")
+    def test_llm_failure_returns_partial(self, mock_classify, _mock_generate, _mock_provider):
+        mock_classify.return_value = MOCK_SENTIMENT_RESULTS
+
+        response = lambda_handler(_make_event(["Great park!", "Terrible traffic."]), _make_context())
+        body = json.loads(response["body"])
+
+        assert response["statusCode"] == 200
+        assert body["analysis_status"] == "partial"
+        assert body["positive_count"] == 1
+        assert body["insights"] == []
+
+    @patch("handler.time.monotonic", side_effect=[0.0, 26.0])
+    @patch("handler.get_provider", return_value="sagemaker")
+    @patch("handler.generate_analysis")
+    @patch("handler.classify_batch")
+    def test_skips_llm_when_budget_exhausted(self, mock_classify, mock_generate, _p, _t):
+        mock_classify.return_value = MOCK_SENTIMENT_RESULTS
+
+        response = lambda_handler(_make_event(["Great park!", "Terrible traffic."]), _make_context())
+        body = json.loads(response["body"])
+
+        assert body["analysis_status"] == "partial"
+        mock_generate.assert_not_called()

@@ -23,20 +23,25 @@ Response:
     "summary":           str,
     "main_topics":       list[str],
     "insights":          list[str],
-    "suggested_actions": list[str]
+    "suggested_actions": list[str],
+    "analysis_status":   "complete" | "partial",
+    "insights_provider": "sagemaker" | "bedrock"
   }
 
 Environment variables (set by CDK):
   SAGEMAKER_ENDPOINT_NAME
+  LLM_PROVIDER        (sagemaker | bedrock)
+  LLM_ENDPOINT_NAME
   BEDROCK_MODEL_ID
   AWS_REGION  (set automatically by Lambda runtime)
 """
 
 import json
 import logging
+import time
 from typing import Any
 
-from bedrock_client import generate_analysis
+from insights_provider import generate_analysis, get_provider
 from sagemaker_client import classify_batch
 from sentiment_aggregator import aggregate_results, build_comment_result
 
@@ -46,6 +51,10 @@ logger.setLevel(logging.INFO)
 MAX_COMMENTS = 50
 MIN_COMMENTS = 1
 MAX_COMMENT_LENGTH = 2000
+
+# API Gateway closes the integration at ~29 s; keep a margin for the response.
+RESPONSE_BUDGET_SECONDS = 27.0
+MIN_INSIGHTS_SECONDS = 3.0
 
 CORS_HEADERS = {
     "Content-Type": "application/json",
@@ -140,6 +149,7 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         logger.warning("Validation error: %s", validation_error)
         return _error(400, validation_error)
 
+    started = time.monotonic()
     logger.info("Processing %d comments", len(comments))
 
     try:
@@ -167,17 +177,27 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     aggregation = aggregate_results(comment_results)
 
     analysis_status = "complete"
+    provider = None
 
     try:
+        provider = get_provider()
+        remaining = RESPONSE_BUDGET_SECONDS - (time.monotonic() - started)
+        if remaining < MIN_INSIGHTS_SECONDS:
+            raise TimeoutError(
+                f"Only {remaining:.1f}s left for generative insights."
+            )
         analysis = generate_analysis(
             comments=comments,
             sentiment_results=raw_results,
             aggregation=aggregation,
+            timeout_seconds=remaining,
         )
 
     except Exception:
         logger.exception(
-            "Bedrock unavailable. Returning sentiment-only results."
+            "Generative insights unavailable (provider=%s). "
+            "Returning sentiment-only results.",
+            provider,
         )
 
         analysis_status = "partial"
@@ -186,7 +206,7 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
             "summary": (
                 "La clasificación de sentimientos se completó correctamente. "
                 "El resumen y los insights generativos no están disponibles "
-                "temporalmente porque Amazon Bedrock no pudo completar la solicitud."
+                "temporalmente porque el modelo generativo no pudo completar la solicitud."
             ),
             "main_topics": [],
             "insights": [],
@@ -197,6 +217,7 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         **aggregation,
         **analysis,
         "analysis_status": analysis_status,
+        "insights_provider": provider,
     }
 
     logger.info(

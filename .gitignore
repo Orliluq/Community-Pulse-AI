@@ -38,3 +38,4 @@ evaluation/results/*
 backend/lambda/lambda-package/
 lambda-deployment.zip
 lambda-previous.zip
+aws-validation.json

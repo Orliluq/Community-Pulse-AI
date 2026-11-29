@@ -27,6 +27,7 @@ export interface BedrockAnalysis {
 export interface AnalysisResponse extends SentimentStats, BedrockAnalysis {
   comments: CommentResult[];
   analysis_status?: AnalysisStatus;
+  insights_provider?: 'sagemaker' | 'bedrock' | null;
 }
 
 export interface PipelineStep {

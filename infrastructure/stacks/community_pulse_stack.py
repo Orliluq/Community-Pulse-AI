@@ -10,6 +10,8 @@ Resources created:
   3. SageMaker Model (HuggingFace twitter-roberta-base-sentiment)
   4. SageMaker EndpointConfig (Serverless Inference)
   5. SageMaker Endpoint
+  5b. SageMaker LLM Model + EndpointConfig + Endpoint (real-time GPU, TGI)
+      for generative insights — only when LLM_PROVIDER=sagemaker
   6. CloudWatch Log Group
   7. Lambda function (Python 3.12)
   8. API Gateway REST API with CORS
@@ -58,6 +60,20 @@ LAMBDA_TIMEOUT_SECONDS = 60
 
 DEFAULT_BEDROCK_MODEL_ID = "amazon.nova-lite-v1:0"
 
+# Generative insights: open-weight LLM on a SageMaker real-time endpoint.
+DEFAULT_LLM_PROVIDER = "sagemaker"
+LLM_HF_MODEL_ID = "Qwen/Qwen2.5-7B-Instruct"
+LLM_TGI_IMAGE_URI = (
+    f"763104351884.dkr.ecr.{AWS_REGION}.amazonaws.com/"
+    "huggingface-pytorch-tgi-inference:"
+    "2.7.0-tgi3.3.6-gpu-py311-cu124-ubuntu22.04"
+)
+DEFAULT_LLM_INSTANCE_TYPE = "ml.g5.xlarge"
+LLM_MAX_INPUT_TOKENS = 7168
+LLM_MAX_TOTAL_TOKENS = 8192
+LLM_STARTUP_TIMEOUT_SECONDS = 900
+LLM_ENDPOINT_NAME = "community-pulse-insights-llm"
+
 SAGEMAKER_ENDPOINT_NAME = "community-pulse-sentiment"
 LAMBDA_FUNCTION_NAME = "community-pulse-analyzer"
 LAMBDA_LOG_GROUP_NAME = f"/aws/lambda/{LAMBDA_FUNCTION_NAME}"
@@ -85,6 +101,22 @@ class CommunityPulseStack(Stack):
             DEFAULT_BEDROCK_MODEL_ID,
         )
 
+        llm_provider = os.environ.get(
+            "LLM_PROVIDER",
+            DEFAULT_LLM_PROVIDER,
+        ).strip().lower()
+
+        if llm_provider not in ("sagemaker", "bedrock"):
+            raise ValueError(
+                f"Unsupported LLM_PROVIDER '{llm_provider}'. "
+                "Expected 'sagemaker' or 'bedrock'."
+            )
+
+        llm_instance_type = os.environ.get(
+            "LLM_INSTANCE_TYPE",
+            DEFAULT_LLM_INSTANCE_TYPE,
+        )
+
         # -------------------------------------------------------------------
         # SageMaker
         # -------------------------------------------------------------------
@@ -103,6 +135,13 @@ class CommunityPulseStack(Stack):
             endpoint_config,
         )
 
+        llm_endpoint = None
+        if llm_provider == "sagemaker":
+            llm_endpoint = self._create_llm_endpoint(
+                sagemaker_role,
+                llm_instance_type,
+            )
+
         # -------------------------------------------------------------------
         # Lambda
         # -------------------------------------------------------------------
@@ -116,11 +155,14 @@ class CommunityPulseStack(Stack):
         lambda_fn = self._create_lambda_function(
             lambda_role,
             bedrock_model_id,
+            llm_provider,
             lambda_log_group,
         )
 
         # Lambda must wait for SageMaker endpoint creation.
         lambda_fn.node.add_dependency(endpoint)
+        if llm_endpoint is not None:
+            lambda_fn.node.add_dependency(llm_endpoint)
 
         # -------------------------------------------------------------------
         # API Gateway
@@ -176,8 +218,25 @@ class CommunityPulseStack(Stack):
             self,
             "BedrockModelId",
             value=bedrock_model_id,
-            description="Bedrock model ID in use",
+            description="Bedrock model ID (used when LLM_PROVIDER=bedrock)",
         )
+
+        CfnOutput(
+            self,
+            "LlmProvider",
+            value=llm_provider,
+            description="Generative insights provider",
+        )
+
+        if llm_endpoint is not None:
+            CfnOutput(
+                self,
+                "LlmEndpointName",
+                value=LLM_ENDPOINT_NAME,
+                description=(
+                    f"SageMaker real-time endpoint hosting {LLM_HF_MODEL_ID}"
+                ),
+            )
 
     # =======================================================================
     # SageMaker
@@ -282,6 +341,65 @@ class CommunityPulseStack(Stack):
 
         return endpoint
 
+    def _create_llm_endpoint(
+        self,
+        execution_role: iam.Role,
+        instance_type: str,
+    ) -> sagemaker.CfnEndpoint:
+        """
+        Create the real-time GPU endpoint that serves the instruction-tuned
+        LLM through Hugging Face Text Generation Inference (TGI).
+        """
+
+        model = sagemaker.CfnModel(
+            self,
+            "InsightsLlmModel",
+            execution_role_arn=execution_role.role_arn,
+            primary_container=sagemaker.CfnModel.ContainerDefinitionProperty(
+                image=LLM_TGI_IMAGE_URI,
+                environment={
+                    "HF_MODEL_ID": LLM_HF_MODEL_ID,
+                    "SM_NUM_GPUS": "1",
+                    "MAX_INPUT_TOKENS": str(LLM_MAX_INPUT_TOKENS),
+                    "MAX_TOTAL_TOKENS": str(LLM_MAX_TOTAL_TOKENS),
+                    "MAX_BATCH_PREFILL_TOKENS": str(LLM_MAX_TOTAL_TOKENS),
+                    "SAGEMAKER_CONTAINER_LOG_LEVEL": "20",
+                    "SAGEMAKER_REGION": self.region,
+                },
+            ),
+        )
+
+        config = sagemaker.CfnEndpointConfig(
+            self,
+            "InsightsLlmEndpointConfig",
+            production_variants=[
+                sagemaker.CfnEndpointConfig.ProductionVariantProperty(
+                    variant_name="AllTraffic",
+                    model_name=model.attr_model_name,
+                    instance_type=instance_type,
+                    initial_instance_count=1,
+                    initial_variant_weight=1.0,
+                    container_startup_health_check_timeout_in_seconds=(
+                        LLM_STARTUP_TIMEOUT_SECONDS
+                    ),
+                    model_data_download_timeout_in_seconds=(
+                        LLM_STARTUP_TIMEOUT_SECONDS
+                    ),
+                )
+            ],
+        )
+        config.add_dependency(model)
+
+        endpoint = sagemaker.CfnEndpoint(
+            self,
+            "InsightsLlmEndpoint",
+            endpoint_name=LLM_ENDPOINT_NAME,
+            endpoint_config_name=config.attr_endpoint_config_name,
+        )
+        endpoint.add_dependency(config)
+
+        return endpoint
+
     # =======================================================================
     # Lambda IAM
     # =======================================================================
@@ -322,7 +440,12 @@ class CommunityPulseStack(Stack):
                         f"arn:aws:sagemaker:{self.region}:"
                         f"{self.account}:endpoint/"
                         f"{SAGEMAKER_ENDPOINT_NAME}"
-                    )
+                    ),
+                    (
+                        f"arn:aws:sagemaker:{self.region}:"
+                        f"{self.account}:endpoint/"
+                        f"{LLM_ENDPOINT_NAME}"
+                    ),
                 ],
             )
         )
@@ -375,6 +498,7 @@ class CommunityPulseStack(Stack):
         self,
         execution_role: iam.Role,
         bedrock_model_id: str,
+        llm_provider: str,
         log_group: logs.LogGroup,
     ) -> lambda_.Function:
         """
@@ -422,6 +546,8 @@ class CommunityPulseStack(Stack):
             environment={
                 "SAGEMAKER_ENDPOINT_NAME": SAGEMAKER_ENDPOINT_NAME,
                 "BEDROCK_MODEL_ID": bedrock_model_id,
+                "LLM_PROVIDER": llm_provider,
+                "LLM_ENDPOINT_NAME": LLM_ENDPOINT_NAME,
             },
             log_group=log_group,
         )

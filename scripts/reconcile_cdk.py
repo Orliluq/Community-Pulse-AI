@@ -48,6 +48,9 @@ INFRA_DIR = REPO_ROOT / "infrastructure"
 EXPECTED_REGION = "us-east-2"
 STACK_NAME = "CommunityPulseStack"
 DEFAULT_OFFLINE_ACCOUNT = "123456789012"
+DEFAULT_BEDROCK_MODEL_ID = "amazon.nova-lite-v1:0"
+DEFAULT_LLM_INSTANCE_TYPE = "ml.g5.xlarge"
+LAMBDA_SOURCE_DIR = REPO_ROOT / "backend" / "lambda"
 
 SENTIMENT_ENDPOINT = "community-pulse-sentiment"
 LLM_ENDPOINT = "community-pulse-insights-llm"
@@ -481,25 +484,35 @@ def build_cdk_diff_command(
     *,
     llm_provider: str,
     region: str,
+    bedrock_model_id: str | None = None,
+    llm_instance_type: str | None = None,
     python_executable: str | None = None,
 ) -> dict[str, Any]:
-    """Return a reproducible shell command and env dict for ``cdk diff``."""
+    """Return a strictly read-only, reproducible shell command and argv for ``cdk diff``."""
     py = python_executable or sys.executable
     cdk_bin = shutil.which("cdk")
     app_arg = f"{shlex.quote(py)} app.py"
     if cdk_bin:
-        argv = [cdk_bin, "diff", STACK_NAME, "--app", app_arg]
-        cli_display = f"cdk diff {STACK_NAME} --app {shlex.quote(app_arg)}"
+        argv = [cdk_bin, "diff", STACK_NAME, "--no-change-set", "--app", app_arg]
+        cli_display = f"cdk diff {STACK_NAME} --no-change-set --app {shlex.quote(app_arg)}"
     else:
-        argv = ["npx", "--yes", "aws-cdk@2", "diff", STACK_NAME, "--app", app_arg]
-        cli_display = f"npx --yes aws-cdk@2 diff {STACK_NAME} --app {shlex.quote(app_arg)}"
+        argv = ["npx", "--yes", "aws-cdk@2", "diff", STACK_NAME, "--no-change-set", "--app", app_arg]
+        cli_display = (
+            f"npx --yes aws-cdk@2 diff {STACK_NAME} --no-change-set --app {shlex.quote(app_arg)}"
+        )
 
-    shell_cmd = (
-        f"cd infrastructure && "
-        f"CDK_DEFAULT_REGION={shlex.quote(region)} "
-        f"LLM_PROVIDER={shlex.quote(llm_provider)} "
-        f"{cli_display}"
-    )
+    env_parts = [
+        f"AWS_REGION={shlex.quote(region)}",
+        f"AWS_DEFAULT_REGION={shlex.quote(region)}",
+        f"CDK_DEFAULT_REGION={shlex.quote(region)}",
+        f"LLM_PROVIDER={shlex.quote(llm_provider)}",
+    ]
+    if bedrock_model_id and bedrock_model_id != DEFAULT_BEDROCK_MODEL_ID:
+        env_parts.append(f"BEDROCK_MODEL_ID={shlex.quote(bedrock_model_id)}")
+    if llm_instance_type and llm_instance_type != DEFAULT_LLM_INSTANCE_TYPE:
+        env_parts.append(f"LLM_INSTANCE_TYPE={shlex.quote(llm_instance_type)}")
+
+    shell_cmd = f"cd infrastructure && {' '.join(env_parts)} {cli_display}"
     return {"argv": argv, "shell_command": shell_cmd}
 
 
@@ -508,20 +521,28 @@ def run_cdk_diff(
     llm_provider: str,
     region: str,
     account: str,
+    bedrock_model_id: str = DEFAULT_BEDROCK_MODEL_ID,
+    llm_instance_type: str = DEFAULT_LLM_INSTANCE_TYPE,
     python_executable: str | None = None,
 ) -> dict[str, Any]:
-    """Execute read-only ``cdk diff`` and return redacted stdout/stderr/exit_code."""
+    """Execute strictly read-only ``cdk diff --no-change-set`` and return redacted output."""
     cmd_info = build_cdk_diff_command(
         llm_provider=llm_provider,
         region=region,
+        bedrock_model_id=bedrock_model_id,
+        llm_instance_type=llm_instance_type,
         python_executable=python_executable,
     )
     env = os.environ.copy()
     env.update(
         {
+            "AWS_REGION": region,
+            "AWS_DEFAULT_REGION": region,
             "CDK_DEFAULT_ACCOUNT": account,
             "CDK_DEFAULT_REGION": region,
             "LLM_PROVIDER": llm_provider,
+            "BEDROCK_MODEL_ID": bedrock_model_id,
+            "LLM_INSTANCE_TYPE": llm_instance_type,
         }
     )
     with tempfile.TemporaryDirectory(prefix="cp-cdk-diff-") as tmpdir:
@@ -854,9 +875,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--md-out", help="Write redacted Markdown report to this path.")
     args = parser.parse_args(argv)
 
+    bedrock_model_id = os.environ.get("BEDROCK_MODEL_ID", DEFAULT_BEDROCK_MODEL_ID)
+    llm_instance_type = os.environ.get("LLM_INSTANCE_TYPE", DEFAULT_LLM_INSTANCE_TYPE)
+
     # Synthesize both provider variants locally for complete visibility
-    bedrock_tpl = synthesize_template(llm_provider="bedrock", region=args.region)
-    sagemaker_tpl = synthesize_template(llm_provider="sagemaker", region=args.region)
+    bedrock_tpl = synthesize_template(
+        llm_provider="bedrock",
+        region=args.region,
+        bedrock_model_id=bedrock_model_id,
+        llm_instance_type=llm_instance_type,
+    )
+    sagemaker_tpl = synthesize_template(
+        llm_provider="sagemaker",
+        region=args.region,
+        bedrock_model_id=bedrock_model_id,
+        llm_instance_type=llm_instance_type,
+    )
     target_tpl = bedrock_tpl if args.llm_provider == "bedrock" else sagemaker_tpl
 
     audit = audit_template(target_tpl, target_region=args.region)
@@ -867,6 +901,8 @@ def main(argv: list[str] | None = None) -> int:
         "mode": "offline" if args.offline else "live",
         "region": args.region,
         "llm_provider": args.llm_provider,
+        "bedrock_model_id": bedrock_model_id,
+        "llm_instance_type": llm_instance_type,
         "synthesized_resource_counts": {
             "bedrock": len(bedrock_tpl.get("Resources", {})),
             "sagemaker": len(sagemaker_tpl.get("Resources", {})),
@@ -874,8 +910,18 @@ def main(argv: list[str] | None = None) -> int:
         "audit_findings": [asdict(f) for f in audit],
         "provider_diff_bedrock_to_sagemaker": asdict(provider_diff),
         "reproducible_commands": {
-            "bedrock": build_cdk_diff_command(llm_provider="bedrock", region=args.region)["shell_command"],
-            "sagemaker": build_cdk_diff_command(llm_provider="sagemaker", region=args.region)["shell_command"],
+            "bedrock": build_cdk_diff_command(
+                llm_provider="bedrock",
+                region=args.region,
+                bedrock_model_id=bedrock_model_id,
+                llm_instance_type=llm_instance_type,
+            )["shell_command"],
+            "sagemaker": build_cdk_diff_command(
+                llm_provider="sagemaker",
+                region=args.region,
+                bedrock_model_id=bedrock_model_id,
+                llm_instance_type=llm_instance_type,
+            )["shell_command"],
         },
     }
 
@@ -900,6 +946,8 @@ def main(argv: list[str] | None = None) -> int:
             llm_provider=args.llm_provider,
             region=args.region,
             account=account,
+            bedrock_model_id=bedrock_model_id,
+            llm_instance_type=llm_instance_type,
         )
         expected_rt = extract_cdk_expectations(target_live_tpl)
         rt_drift = compare_runtime_state(expected_rt, live["runtime"])
@@ -917,6 +965,8 @@ def main(argv: list[str] | None = None) -> int:
                 llm_provider=args.llm_provider,
                 region=args.region,
                 account=account,
+                bedrock_model_id=bedrock_model_id,
+                llm_instance_type=llm_instance_type,
             )
 
         report["live_reconciliation"] = redact_obj(live_section)

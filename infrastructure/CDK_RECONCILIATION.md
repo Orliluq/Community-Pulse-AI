@@ -59,22 +59,22 @@ python scripts/reconcile_cdk.py \
 
 El script devuelve código de salida `0` si no hay drift de ejecución y `1` si detecta diferencias entre CDK y los recursos reales de AWS. Nunca ejecuta `cdk deploy`.
 
-### Paso C — `cdk diff` reproducible directo
+### Paso C — `cdk diff` reproducible directo (solo lectura con `--no-change-set`)
 
-1. **Contra la línea base actual (sin crear endpoint GPU):**
+1. **Contra la línea base actual (sin crear endpoint GPU ni change set):**
 
 ```bash
 cd infrastructure
-CDK_DEFAULT_REGION=us-east-2 LLM_PROVIDER=bedrock \
-  npx --yes aws-cdk@2 diff CommunityPulseStack --app "$(which python) app.py"
+AWS_REGION=us-east-2 AWS_DEFAULT_REGION=us-east-2 CDK_DEFAULT_REGION=us-east-2 LLM_PROVIDER=bedrock \
+  npx --yes aws-cdk@2 diff CommunityPulseStack --no-change-set --app "$(which python) app.py"
 ```
 
 2. **Vista previa del despliegue GPU (solo después de reconciliar la línea base y confirmar cuota de `ml.g5.xlarge`):**
 
 ```bash
 cd infrastructure
-CDK_DEFAULT_REGION=us-east-2 LLM_PROVIDER=sagemaker \
-  npx --yes aws-cdk@2 diff CommunityPulseStack --app "$(which python) app.py"
+AWS_REGION=us-east-2 AWS_DEFAULT_REGION=us-east-2 CDK_DEFAULT_REGION=us-east-2 LLM_PROVIDER=sagemaker \
+  npx --yes aws-cdk@2 diff CommunityPulseStack --no-change-set --app "$(which python) app.py"
 ```
 
 ---

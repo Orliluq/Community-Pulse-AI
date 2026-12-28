@@ -215,3 +215,77 @@ def test_dynamodb_job_store_roundtrip_with_mock_client():
     assert fetched is not None
     assert fetched["status"] == "completed"
     assert fetched["result"] == {"total_comments": 2, "positive_pct": 50.5}
+
+
+def test_dynamodb_compresses_large_multilingual_results_under_400kib():
+    stored: dict[str, dict] = {}
+    mock_client = MagicMock()
+
+    def fake_put_item(TableName, Item):
+        stored[Item["job_id"]["S"]] = dict(Item)
+
+    def fake_update_item(TableName, Key, UpdateExpression, ExpressionAttributeNames, ExpressionAttributeValues):
+        item = stored[Key["job_id"]["S"]]
+        item["status"] = ExpressionAttributeValues[":status"]
+        item["updated_at"] = ExpressionAttributeValues[":now"]
+        if ":res_gz" in ExpressionAttributeValues:
+            item["result_json_gz"] = ExpressionAttributeValues[":res_gz"]
+            item.pop("result_json", None)
+        elif ":res" in ExpressionAttributeValues:
+            item["result_json"] = ExpressionAttributeValues[":res"]
+            item.pop("result_json_gz", None)
+
+    mock_client.put_item.side_effect = fake_put_item
+    mock_client.update_item.side_effect = fake_update_item
+    mock_client.get_item.side_effect = lambda TableName, Key: {"Item": dict(stored[Key["job_id"]["S"]])}
+
+    ddb = job_store.DynamoDBJobStore("test-jobs-table", client=mock_client)
+    jid = job_store.new_job_id()
+    ddb.create_job(jid, 50)
+
+    # 50 comments x ~2000 3-4 byte UTF-8 characters (>300 KiB raw, >500 KiB if ASCII-escaped)
+    big_comments = [
+        {"text": f"Opinión {i}: " + ("ñáéíóú😊コミュニティ" * 160), "label": "positive", "score": 0.9}
+        for i in range(50)
+    ]
+    ddb.mark_completed(jid, {"comments": big_comments, "total_comments": 50})
+
+    assert "result_json_gz" in stored[jid]
+    assert len(stored[jid]["result_json_gz"]["B"]) < 400_000
+    fetched = ddb.get_job(jid)
+    assert fetched is not None
+    assert fetched["result"]["total_comments"] == 50
+    assert fetched["result"]["comments"][0]["text"] == big_comments[0]["text"]
+
+
+def test_duplicate_worker_delivery_does_not_overwrite_completed_job():
+    store = job_store.InMemoryJobStore()
+    jid = job_store.new_job_id()
+    store.create_job(jid, 1)
+    store.mark_completed(jid, {"total_comments": 1, "analysis_status": "complete"})
+
+    with (
+        patch.object(handler, "get_job_store", return_value=store),
+        patch.object(handler, "classify_batch", side_effect=RuntimeError("should not run")),
+    ):
+        res = handler.lambda_handler({"_async_job_id": jid, "comments": ["Hello"]}, _FakeContext())
+        assert res["status"] == "skipped"
+        job = store.get_job(jid)
+        assert job is not None
+        assert job["status"] == "completed"
+        assert job["result"]["analysis_status"] == "complete"
+
+
+def test_stale_processing_job_transitions_to_failed_on_poll():
+    store = job_store.InMemoryJobStore(stale_timeout_seconds=60)
+    jid = job_store.new_job_id()
+    store.create_job(jid, 1)
+    store.mark_processing(jid)
+    store._items[jid]["updated_at"] = "2020-01-01T00:00:00Z"
+
+    with patch.object(handler, "get_job_store", return_value=store):
+        poll = handler.lambda_handler(_get_job_event(jid), _FakeContext())
+        assert poll["statusCode"] == 200
+        body = json.loads(poll["body"])
+        assert body["status"] == "failed"
+        assert "timed out" in body["error"].lower()

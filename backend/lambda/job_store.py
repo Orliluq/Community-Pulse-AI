@@ -14,6 +14,7 @@ DynamoDB float/Decimal serialization issues, and every record carries a
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import re
@@ -24,6 +25,8 @@ from typing import Any, Protocol
 
 DEFAULT_JOB_TTL_SECONDS = 24 * 60 * 60  # 24 hours
 DEFAULT_POLL_AFTER_MS = 1500
+STALE_JOB_TIMEOUT_SECONDS = 180  # 3x Lambda 60s timeout
+_COMPRESS_THRESHOLD_BYTES = 200_000
 
 _UUID_V4_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
@@ -43,8 +46,28 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _parse_iso_epoch(iso_str: str | None) -> float | None:
+    if not iso_str:
+        return None
+    try:
+        dt = datetime.strptime(iso_str, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    except ValueError:
+        return None
+
+
+def _is_stale_in_progress(record: dict[str, Any], stale_after_seconds: int) -> bool:
+    if record.get("status") not in ("queued", "processing"):
+        return False
+    updated = _parse_iso_epoch(record.get("updated_at") or record.get("created_at"))
+    if updated is None:
+        return False
+    return (time.time() - updated) >= stale_after_seconds
+
+
 class JobStore(Protocol):
     def create_job(self, job_id: str, total_comments: int) -> dict[str, Any]: ...
+    def try_start_processing(self, job_id: str) -> bool: ...
     def mark_processing(self, job_id: str) -> None: ...
     def mark_completed(self, job_id: str, result: dict[str, Any]) -> None: ...
     def mark_failed(self, job_id: str, error_message: str) -> None: ...
@@ -54,8 +77,13 @@ class JobStore(Protocol):
 class InMemoryJobStore:
     """In-memory job store for unit tests and local runs."""
 
-    def __init__(self, ttl_seconds: int = DEFAULT_JOB_TTL_SECONDS) -> None:
+    def __init__(
+        self,
+        ttl_seconds: int = DEFAULT_JOB_TTL_SECONDS,
+        stale_timeout_seconds: int = STALE_JOB_TIMEOUT_SECONDS,
+    ) -> None:
         self._ttl_seconds = ttl_seconds
+        self._stale_timeout_seconds = stale_timeout_seconds
         self._items: dict[str, dict[str, Any]] = {}
 
     def create_job(self, job_id: str, total_comments: int) -> dict[str, Any]:
@@ -71,6 +99,14 @@ class InMemoryJobStore:
         }
         self._items[job_id] = record
         return dict(record)
+
+    def try_start_processing(self, job_id: str) -> bool:
+        item = self._items.get(job_id)
+        if item is None or item.get("status") != "queued":
+            return False
+        item["status"] = "processing"
+        item["updated_at"] = _utc_now_iso()
+        return True
 
     def mark_processing(self, job_id: str) -> None:
         if job_id in self._items:
@@ -97,7 +133,11 @@ class InMemoryJobStore:
         if int(time.time()) >= int(item.get("ttl", 0)):
             self._items.pop(job_id, None)
             return None
-        return dict(item)
+        record = dict(item)
+        if _is_stale_in_progress(record, self._stale_timeout_seconds):
+            record["status"] = "failed"
+            record["error"] = "Analysis job timed out before completing."
+        return record
 
 
 class DynamoDBJobStore:
@@ -109,6 +149,7 @@ class DynamoDBJobStore:
         *,
         client: Any | None = None,
         ttl_seconds: int = DEFAULT_JOB_TTL_SECONDS,
+        stale_timeout_seconds: int = STALE_JOB_TIMEOUT_SECONDS,
     ) -> None:
         if client is None:
             import boto3
@@ -117,6 +158,7 @@ class DynamoDBJobStore:
         self._client = client
         self._table_name = table_name
         self._ttl_seconds = ttl_seconds
+        self._stale_timeout_seconds = stale_timeout_seconds
 
     def create_job(self, job_id: str, total_comments: int) -> dict[str, Any]:
         now_iso = _utc_now_iso()
@@ -141,6 +183,27 @@ class DynamoDBJobStore:
             "ttl": ttl,
         }
 
+    def try_start_processing(self, job_id: str) -> bool:
+        try:
+            self._client.update_item(
+                TableName=self._table_name,
+                Key={"job_id": {"S": job_id}},
+                UpdateExpression="SET #s = :processing, updated_at = :now",
+                ConditionExpression="#s = :queued",
+                ExpressionAttributeNames={"#s": "status"},
+                ExpressionAttributeValues={
+                    ":processing": {"S": "processing"},
+                    ":queued": {"S": "queued"},
+                    ":now": {"S": _utc_now_iso()},
+                },
+            )
+            return True
+        except Exception as exc:  # noqa: BLE001
+            resp = getattr(exc, "response", None)
+            if isinstance(resp, dict) and resp.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+                return False
+            raise
+
     def mark_processing(self, job_id: str) -> None:
         self._client.update_item(
             TableName=self._table_name,
@@ -154,17 +217,39 @@ class DynamoDBJobStore:
         )
 
     def mark_completed(self, job_id: str, result: dict[str, Any]) -> None:
-        self._client.update_item(
-            TableName=self._table_name,
-            Key={"job_id": {"S": job_id}},
-            UpdateExpression="SET #s = :status, updated_at = :now, result_json = :res REMOVE error_message",
-            ExpressionAttributeNames={"#s": "status"},
-            ExpressionAttributeValues={
-                ":status": {"S": "completed"},
-                ":now": {"S": _utc_now_iso()},
-                ":res": {"S": json.dumps(result)},
-            },
-        )
+        encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+        raw_bytes = encoded.encode("utf-8")
+        if len(raw_bytes) > _COMPRESS_THRESHOLD_BYTES:
+            compressed = gzip.compress(raw_bytes, compresslevel=6)
+            self._client.update_item(
+                TableName=self._table_name,
+                Key={"job_id": {"S": job_id}},
+                UpdateExpression=(
+                    "SET #s = :status, updated_at = :now, result_json_gz = :res_gz "
+                    "REMOVE error_message, result_json"
+                ),
+                ExpressionAttributeNames={"#s": "status"},
+                ExpressionAttributeValues={
+                    ":status": {"S": "completed"},
+                    ":now": {"S": _utc_now_iso()},
+                    ":res_gz": {"B": compressed},
+                },
+            )
+        else:
+            self._client.update_item(
+                TableName=self._table_name,
+                Key={"job_id": {"S": job_id}},
+                UpdateExpression=(
+                    "SET #s = :status, updated_at = :now, result_json = :res "
+                    "REMOVE error_message, result_json_gz"
+                ),
+                ExpressionAttributeNames={"#s": "status"},
+                ExpressionAttributeValues={
+                    ":status": {"S": "completed"},
+                    ":now": {"S": _utc_now_iso()},
+                    ":res": {"S": encoded},
+                },
+            )
 
     def mark_failed(self, job_id: str, error_message: str) -> None:
         self._client.update_item(
@@ -200,10 +285,15 @@ class DynamoDBJobStore:
         }
         if "total_comments" in raw:
             record["total_comments"] = int(raw["total_comments"]["N"])
-        if "result_json" in raw:
+        if "result_json_gz" in raw:
+            record["result"] = json.loads(gzip.decompress(raw["result_json_gz"]["B"]).decode("utf-8"))
+        elif "result_json" in raw:
             record["result"] = json.loads(raw["result_json"]["S"])
         if "error_message" in raw:
             record["error"] = raw["error_message"]["S"]
+        if _is_stale_in_progress(record, self._stale_timeout_seconds):
+            record["status"] = "failed"
+            record["error"] = "Analysis job timed out before completing."
         return record
 
 

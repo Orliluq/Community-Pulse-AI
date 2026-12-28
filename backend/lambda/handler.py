@@ -338,7 +338,10 @@ def _handle_worker_event(event: dict[str, Any], store: JobStore | None) -> dict[
         logger.error("Invalid async worker payload for job_id=%s", job_id)
         return {"job_id": job_id, "status": "failed", "error": "Invalid worker payload."}
 
-    store.mark_processing(job_id)
+    if not store.try_start_processing(job_id):
+        logger.info("Skipping duplicate or non-queued worker delivery for job_id=%s", job_id)
+        return {"job_id": job_id, "status": "skipped"}
+
     response_body, err = _run_analysis_pipeline(comments, budget_seconds=WORKER_BUDGET_SECONDS)
     if err is not None:
         _, message = err

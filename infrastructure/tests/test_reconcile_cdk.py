@@ -125,6 +125,7 @@ def test_compare_runtime_state_all_matching(bedrock_template):
             "memory_size": expected["lambda"]["memory_size"],
             "timeout": expected["lambda"]["timeout"],
             "env_vars": dict(expected["lambda"]["env_vars"]),
+            "code_files_sha256": expected["lambda"]["code_files_sha256"],
         },
         "api_stage": {
             "exists": True,
@@ -134,6 +135,119 @@ def test_compare_runtime_state_all_matching(bedrock_template):
     }
     items = rc.compare_runtime_state(expected, live_matching)
     assert all(i.matches for i in items)
+
+
+def test_lambda_code_only_drift_detected(bedrock_template):
+    import io
+    import zipfile
+
+    expected = rc.extract_cdk_expectations(bedrock_template)
+    assert expected["lambda"]["code_files_sha256"]
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("handler.py", "def lambda_handler(event, ctx): return {'statusCode': 200}\n")
+    different_hash = rc.compute_zip_files_sha256(buf.getvalue())
+    assert different_hash != expected["lambda"]["code_files_sha256"]
+
+    live_code_drift = {
+        "sentiment_endpoint": {
+            "exists": True,
+            "endpoint_config_name": expected["sentiment_endpoint_config"]["endpoint_config_name"],
+            "memory_size_in_mb": expected["sentiment_endpoint_config"]["memory_size_in_mb"],
+            "max_concurrency": expected["sentiment_endpoint_config"]["max_concurrency"],
+            "model_image": expected["sentiment_model"]["image"],
+            "hf_model_id": expected["sentiment_model"]["hf_model_id"],
+        },
+        "llm_endpoint": {"exists": False},
+        "lambda": {
+            "exists": True,
+            "runtime": expected["lambda"]["runtime"],
+            "handler": expected["lambda"]["handler"],
+            "memory_size": expected["lambda"]["memory_size"],
+            "timeout": expected["lambda"]["timeout"],
+            "env_vars": dict(expected["lambda"]["env_vars"]),
+            "code_files_sha256": different_hash,
+        },
+        "api_stage": {
+            "exists": True,
+            "throttling_rate_limit": expected["api_stage"]["throttling_rate_limit"],
+            "throttling_burst_limit": expected["api_stage"]["throttling_burst_limit"],
+        },
+    }
+    items = rc.compare_runtime_state(expected, live_code_drift)
+    drifted = {(i.resource, i.field) for i in items if not i.matches}
+    assert drifted == {(rc.LAMBDA_FUNCTION_NAME, "Code.FilesSha256")}
+
+
+def test_cdk_diff_command_is_read_only_and_pins_region_and_settings():
+    cmd = rc.build_cdk_diff_command(
+        llm_provider="sagemaker",
+        region="us-west-2",
+        bedrock_model_id="amazon.nova-pro-v1:0",
+        llm_instance_type="ml.g5.2xlarge",
+        python_executable="/usr/bin/python3",
+    )
+    assert "--no-change-set" in cmd["argv"]
+    assert "AWS_REGION=us-west-2" in cmd["shell_command"]
+    assert "AWS_DEFAULT_REGION=us-west-2" in cmd["shell_command"]
+    assert "CDK_DEFAULT_REGION=us-west-2" in cmd["shell_command"]
+    assert "BEDROCK_MODEL_ID=amazon.nova-pro-v1:0" in cmd["shell_command"]
+    assert "LLM_INSTANCE_TYPE=ml.g5.2xlarge" in cmd["shell_command"]
+
+
+def test_llm_access_denied_error_marks_drift_and_incomplete_cfn_fails_exit_code(bedrock_template):
+    expected = rc.extract_cdk_expectations(bedrock_template)
+    items = rc.compare_runtime_state(
+        expected,
+        {
+            "sentiment_endpoint": {
+                "exists": True,
+                "endpoint_config_name": expected["sentiment_endpoint_config"]["endpoint_config_name"],
+                "memory_size_in_mb": expected["sentiment_endpoint_config"]["memory_size_in_mb"],
+                "max_concurrency": expected["sentiment_endpoint_config"]["max_concurrency"],
+                "model_image": expected["sentiment_model"]["image"],
+                "hf_model_id": expected["sentiment_model"]["hf_model_id"],
+            },
+            "llm_endpoint": {"exists": None, "error": "ClientError: AccessDeniedException"},
+            "lambda": {
+                "exists": True,
+                "runtime": expected["lambda"]["runtime"],
+                "handler": expected["lambda"]["handler"],
+                "memory_size": expected["lambda"]["memory_size"],
+                "timeout": expected["lambda"]["timeout"],
+                "env_vars": dict(expected["lambda"]["env_vars"]),
+                "code_files_sha256": expected["lambda"]["code_files_sha256"],
+            },
+            "api_stage": {
+                "exists": True,
+                "throttling_rate_limit": expected["api_stage"]["throttling_rate_limit"],
+                "throttling_burst_limit": expected["api_stage"]["throttling_burst_limit"],
+            },
+        },
+    )
+    llm_item = next(i for i in items if i.resource == rc.LLM_ENDPOINT)
+    assert llm_item.matches is False
+    assert "AccessDeniedException" in str(llm_item.aws_actual)
+
+    base_ok = {
+        "stack": {"exists": True, "stack_status": "UPDATE_COMPLETE"},
+        "cloudformation_drift": {"status": "IN_SYNC", "drifted_resources": []},
+        "template_diff": {
+            "added_resources": [],
+            "removed_resources": [],
+            "modified_resources": [],
+            "added_outputs": [],
+            "removed_outputs": [],
+            "modified_outputs": [],
+        },
+        "runtime_drift": [{"matches": True}],
+    }
+    assert rc.compute_live_exit_code(base_ok) == 0
+    assert rc.compute_live_exit_code({**base_ok, "stack": {"exists": False, "error": "AccessDenied"}}) == 1
+    assert rc.compute_live_exit_code({**base_ok, "template_diff": None}) == 1
+    assert rc.compute_live_exit_code({**base_ok, "cloudformation_drift": {"status": "DRIFTED", "drifted_resources": []}}) == 1
+    assert rc.compute_live_exit_code({**base_ok, "cdk_diff": {"exit_code": 1}}) == 1
 
 
 def test_redact_masks_sensitive_aws_identifiers():

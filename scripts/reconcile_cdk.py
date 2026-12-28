@@ -482,13 +482,25 @@ def compare_runtime_state(
 
     # 2. LLM SageMaker endpoint presence
     live_llm = live_state.get("llm_endpoint", {})
-    _add(
-        LLM_ENDPOINT,
-        "exists",
-        cdk_expected.get("llm_endpoint") is not None,
-        bool(live_llm.get("exists")),
-        "Present in CDK only when LLM_PROVIDER=sagemaker.",
-    )
+    if live_llm.get("error"):
+        items.append(
+            RuntimeDriftItem(
+                resource=LLM_ENDPOINT,
+                field="exists",
+                cdk_expected=cdk_expected.get("llm_endpoint") is not None,
+                aws_actual=redact(f"ERROR: {live_llm['error']}"),
+                matches=False,
+                note="Could not verify LLM endpoint status in AWS.",
+            )
+        )
+    else:
+        _add(
+            LLM_ENDPOINT,
+            "exists",
+            cdk_expected.get("llm_endpoint") is not None,
+            bool(live_llm.get("exists")),
+            "Present in CDK only when LLM_PROVIDER=sagemaker.",
+        )
 
     # 3. Lambda configuration
     live_fn = live_state.get("lambda", {})
@@ -643,6 +655,58 @@ def run_cdk_diff(
 # Live AWS read-only inspection (requires credentials; zero mutations)
 # ---------------------------------------------------------------------------
 
+def _is_sagemaker_endpoint_not_found(exc: Exception) -> bool:
+    """Return True only when SageMaker explicitly reports the endpoint does not exist."""
+    response = getattr(exc, "response", None)
+    if isinstance(response, dict):
+        err = response.get("Error", {})
+        code = err.get("Code", "")
+        msg = str(err.get("Message", ""))
+        if code == "ValidationException" and "could not find endpoint" in msg.lower():
+            return True
+    return False
+
+
+def compute_live_exit_code(live_section: dict[str, Any]) -> int:
+    """Return 0 only when all live AWS checks succeeded with zero drift or template diff."""
+    stack = live_section.get("stack", {})
+    if not stack.get("exists") or stack.get("error"):
+        return 1
+
+    cfn_drift = live_section.get("cloudformation_drift", {})
+    if (
+        cfn_drift.get("detection_status") == "DETECTION_FAILED"
+        or cfn_drift.get("status") in ("DRIFTED", "UNKNOWN")
+        or bool(cfn_drift.get("drifted_resources"))
+    ):
+        return 1
+
+    tpl_diff = live_section.get("template_diff")
+    if tpl_diff is None:
+        return 1
+    if any(
+        tpl_diff.get(k)
+        for k in (
+            "added_resources",
+            "removed_resources",
+            "modified_resources",
+            "added_outputs",
+            "removed_outputs",
+            "modified_outputs",
+        )
+    ):
+        return 1
+
+    if any(not item.get("matches") for item in live_section.get("runtime_drift", [])):
+        return 1
+
+    cdk_diff = live_section.get("cdk_diff")
+    if cdk_diff is not None and cdk_diff.get("exit_code", 1) != 0:
+        return 1
+
+    return 0
+
+
 def _boto(service: str, region: str):
     import boto3
 
@@ -744,8 +808,14 @@ def fetch_live_aws_state(region: str, *, detect_drift: bool = True) -> dict[str,
             "status": ep.get("EndpointStatus"),
             "endpoint_config_name": ep.get("EndpointConfigName"),
         }
-    except Exception:  # noqa: BLE001
-        llm_live["exists"] = False
+    except Exception as exc:  # noqa: BLE001
+        if _is_sagemaker_endpoint_not_found(exc):
+            llm_live = {"exists": False}
+        else:
+            llm_live = {
+                "exists": None,
+                "error": redact(f"{type(exc).__name__}: {exc}"),
+            }
 
     # Lambda live configuration & deployed package hash
     lmb = _boto("lambda", region)
@@ -1060,8 +1130,7 @@ def main(argv: list[str] | None = None) -> int:
             )
 
         report["live_reconciliation"] = redact_obj(live_section)
-        if any(not item.matches for item in rt_drift):
-            exit_code = 1
+        exit_code = compute_live_exit_code(live_section)
 
     redacted_report = redact_obj(report)
     md = render_markdown_report(redacted_report)

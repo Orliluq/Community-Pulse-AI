@@ -1,0 +1,3 @@
+id,language,text,annotator_id,label,confidence,notes
+R001,es,"Ejemplo sintético de plantilla: el alumbrado de la plaza funciona muy bien.",annotator_a,positive,high,
+R002,en,"Synthetic template example: bus frequency on weekends could be improved.",annotator_a,negative,medium,factual_operational_complaint

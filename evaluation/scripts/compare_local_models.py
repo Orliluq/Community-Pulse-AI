@@ -152,7 +152,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         )
     )
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
-    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=None,
+        help=(
+            "Directory for output artifacts. Defaults to "
+            "evaluation/results/multilingual_comparison for full runs, or a "
+            "timestamped smoke-test folder under evaluation/results/ when --limit is set."
+        ),
+    )
     parser.add_argument("--baseline-model", default=BASELINE_MODEL_ID)
     parser.add_argument("--candidate-model", default=CANDIDATE_MODEL_ID)
     parser.add_argument(
@@ -955,6 +964,16 @@ def run_comparison(
     return report
 
 
+def resolve_output_dir(output_dir: Path | None, limit: int | None) -> Path:
+    """Resolve artifact directory without letting smoke tests overwrite full pilot outputs."""
+    if output_dir is not None:
+        return output_dir.resolve()
+    if limit is not None:
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        return (REPO_ROOT / "evaluation" / "results" / f"smoke_{timestamp}").resolve()
+    return DEFAULT_OUTPUT_DIR.resolve()
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     logging.basicConfig(
@@ -1001,7 +1020,7 @@ def main(argv: list[str] | None = None) -> int:
         max_length=args.max_length,
     )
 
-    output_dir = args.output_dir.resolve()
+    output_dir = resolve_output_dir(args.output_dir, args.limit)
     report = run_comparison(
         records=records,
         dataset_path=dataset_path,

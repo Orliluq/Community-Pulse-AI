@@ -292,3 +292,11 @@ class TestErrorHandling:
     def test_validate_only_cli_returns_zero(self):
         exit_code = clm.main(["--validate-only"])
         assert exit_code == 0
+
+    def test_smoke_test_uses_separate_output_dir_by_default(self):
+        smoke_dir = clm.resolve_output_dir(output_dir=None, limit=3)
+        full_dir = clm.resolve_output_dir(output_dir=None, limit=None)
+        assert full_dir == clm.DEFAULT_OUTPUT_DIR.resolve()
+        assert smoke_dir != full_dir
+        assert smoke_dir.parent == full_dir.parent
+        assert smoke_dir.name.startswith("smoke_")

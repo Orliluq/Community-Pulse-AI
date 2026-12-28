@@ -293,6 +293,17 @@ class TestErrorHandling:
         exit_code = clm.main(["--validate-only"])
         assert exit_code == 0
 
+    def test_validate_only_rejects_modified_pilot_dataset(self, tmp_path: Path, monkeypatch):
+        modified_pilot = tmp_path / "sentiment_pilot_bilingual.csv"
+        original_text = clm.DEFAULT_DATASET.read_text(encoding="utf-8")
+        modified_pilot.write_text(
+            original_text.replace("weekly coding sessions", "altered coding sessions", 1),
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(clm, "DEFAULT_DATASET", modified_pilot)
+        with pytest.raises(ValueError, match="Pilot dataset integrity check failed"):
+            clm.main(["--dataset", str(modified_pilot), "--validate-only"])
+
     def test_smoke_test_uses_separate_output_dir_by_default(self):
         smoke_dir = clm.resolve_output_dir(output_dir=None, limit=3)
         full_dir = clm.resolve_output_dir(output_dir=None, limit=None)

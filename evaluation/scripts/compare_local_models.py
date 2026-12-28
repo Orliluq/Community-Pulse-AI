@@ -269,6 +269,16 @@ def compute_dataset_hashes(path: Path) -> dict[str, Any]:
     }
 
 
+def verify_pilot_dataset_hash(dataset_path: Path, hashes: dict[str, Any]) -> None:
+    """Ensure the official pilot dataset has not been modified."""
+    if not hashes["matches_baseline_crlf_sha256"]:
+        raise ValueError(
+            f"Pilot dataset integrity check failed for {dataset_path}: "
+            f"expected CRLF SHA-256 {EXPECTED_DATASET_SHA256_CRLF}, "
+            f"got {hashes['crlf_sha256']} (on-disk SHA-256: {hashes['raw_sha256']})."
+        )
+
+
 def validate_model_label_mapping(
     id2label: dict[Any, str],
 ) -> dict[str, str]:
@@ -988,6 +998,8 @@ def main(argv: list[str] | None = None) -> int:
     dataset_path = args.dataset.resolve()
     records = load_dataset(dataset_path, require_balanced=not args.skip_balance_check)
     hashes = compute_dataset_hashes(dataset_path)
+    if not args.skip_balance_check and dataset_path == DEFAULT_DATASET.resolve():
+        verify_pilot_dataset_hash(dataset_path, hashes)
 
     if args.validate_only:
         counts = Counter((row["language"], row["expected_label"]) for row in records)

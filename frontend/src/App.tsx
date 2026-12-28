@@ -1,20 +1,96 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { Header } from './components/Header';
 import { CommentInput } from './components/CommentInput';
 import { SentimentSummary } from './components/SentimentSummary';
-import { SentimentTimelineChart } from './components/SentimentTimelineChart';
 import { SentimentShiftAlert } from './components/SentimentShiftAlert';
 import { InsightsPanel } from './components/InsightsPanel';
 import { CommentList } from './components/CommentList';
-import { ArchitectureViewer } from './components/ArchitectureViewer';
-import { CodeExplorer } from './components/CodeExplorer';
-import { ApiSettingsModal } from './components/ApiSettingsModal';
 import { PrintReport } from './components/PrintReport';
 import { AnalysisResponse, AnalysisSessionPoint, AppSettings } from './types';
 import { DEFAULT_SAMPLE_COMMENTS } from './data/sampleComments';
 import { processCommentsPipeline } from './utils/sentimentEngine';
 import { downloadAnalysisCsv } from './utils/csvExport';
 import { AlertTriangle, RefreshCw, Download, Sliders, Printer, Bookmark } from 'lucide-react';
+
+const SentimentTimelineChart = lazy(() =>
+  import('./components/SentimentTimelineChart').then((m) => ({ default: m.SentimentTimelineChart }))
+);
+const ArchitectureViewer = lazy(() =>
+  import('./components/ArchitectureViewer').then((m) => ({ default: m.ArchitectureViewer }))
+);
+const CodeExplorer = lazy(() =>
+  import('./components/CodeExplorer').then((m) => ({ default: m.CodeExplorer }))
+);
+const ApiSettingsModal = lazy(() =>
+  import('./components/ApiSettingsModal').then((m) => ({ default: m.ApiSettingsModal }))
+);
+
+function SectionFallback({ label }: { label: string }) {
+  return (
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+      Loading {label}...
+    </div>
+  );
+}
+
+interface LazyErrorBoundaryProps {
+  label: string;
+  onDismiss?: () => void;
+  children: React.ReactNode;
+}
+
+interface LazyErrorBoundaryState {
+  hasError: boolean;
+}
+
+class LazyErrorBoundary extends React.Component<LazyErrorBoundaryProps, LazyErrorBoundaryState> {
+  state: LazyErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): LazyErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      if (this.props.onDismiss) {
+        return (
+          <div
+            role="alertdialog"
+            aria-label={`Failed to load ${this.props.label}`}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+          >
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 max-w-sm w-full text-center space-y-3 shadow-xl">
+              <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
+                Could not load {this.props.label}.
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Check your connection and try again, or reload the page. Your draft remains intact.
+              </p>
+              <button
+                type="button"
+                onClick={this.props.onDismiss}
+                className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div
+          role="alert"
+          className="bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-500/30 rounded-2xl p-6 text-center text-xs text-slate-600 dark:text-slate-300"
+        >
+          Could not load {this.props.label}. Check your connection or reload the page.
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<'analysis' | 'architecture' | 'code'>('analysis');
@@ -467,27 +543,31 @@ export default function App() {
 
                 {/* 2. Recharts Line Graph: Multi-Analysis Session Timeline */}
                 <section aria-label="Session Sentiment Distribution Timeline">
-                  <SentimentTimelineChart
-                    history={sessionHistory}
-                    theme={theme}
-                    onClearHistory={() => {
-                      if (analysisResult) {
-                        setSessionHistory([
-                          {
-                            id: `${Date.now()}`,
-                            timestamp: new Date().toISOString(),
-                            timeLabel: 'Current Run',
-                            totalComments: analysisResult.total_comments,
-                            positivePct: analysisResult.positive_pct,
-                            neutralPct: analysisResult.neutral_pct,
-                            negativePct: analysisResult.negative_pct,
-                            netScore: Math.round(analysisResult.positive_pct - analysisResult.negative_pct),
-                            batchName: currentRunTitle || 'Latest Analysis',
-                          },
-                        ]);
-                      }
-                    }}
-                  />
+                  <LazyErrorBoundary label="sentiment timeline chart">
+                    <Suspense fallback={<SectionFallback label="sentiment timeline chart" />}>
+                      <SentimentTimelineChart
+                        history={sessionHistory}
+                        theme={theme}
+                        onClearHistory={() => {
+                          if (analysisResult) {
+                            setSessionHistory([
+                              {
+                                id: `${Date.now()}`,
+                                timestamp: new Date().toISOString(),
+                                timeLabel: 'Current Run',
+                                totalComments: analysisResult.total_comments,
+                                positivePct: analysisResult.positive_pct,
+                                neutralPct: analysisResult.neutral_pct,
+                                negativePct: analysisResult.negative_pct,
+                                netScore: Math.round(analysisResult.positive_pct - analysisResult.negative_pct),
+                                batchName: currentRunTitle || 'Latest Analysis',
+                              },
+                            ]);
+                          }
+                        }}
+                      />
+                    </Suspense>
+                  </LazyErrorBoundary>
                 </section>
 
                 {/* 3. Generative Insights Panel with Quick-Filter Tags */}
@@ -523,14 +603,22 @@ export default function App() {
         {/* TAB 2: AWS Architecture & Data Flow */}
         {currentTab === 'architecture' && (
           <section aria-label="AWS Architecture & Topology">
-            <ArchitectureViewer />
+            <LazyErrorBoundary label="AWS architecture view">
+              <Suspense fallback={<SectionFallback label="AWS architecture view" />}>
+                <ArchitectureViewer />
+              </Suspense>
+            </LazyErrorBoundary>
           </section>
         )}
 
         {/* TAB 3: Code & CDK Infrastructure */}
         {currentTab === 'code' && (
           <section aria-label="Code and CDK Explorer">
-            <CodeExplorer />
+            <LazyErrorBoundary label="code & CDK explorer">
+              <Suspense fallback={<SectionFallback label="code & CDK explorer" />}>
+                <CodeExplorer />
+              </Suspense>
+            </LazyErrorBoundary>
           </section>
         )}
 
@@ -567,12 +655,21 @@ export default function App() {
       </footer>
 
       {/* Settings Modal with Confidence Threshold Slider & Toggle */}
-      <ApiSettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        settings={settings}
-        onSaveSettings={setSettings}
-      />
+      {isSettingsOpen && (
+        <LazyErrorBoundary
+          label="API settings"
+          onDismiss={() => setIsSettingsOpen(false)}
+        >
+          <Suspense fallback={null}>
+            <ApiSettingsModal
+              isOpen={isSettingsOpen}
+              onClose={() => setIsSettingsOpen(false)}
+              settings={settings}
+              onSaveSettings={setSettings}
+            />
+          </Suspense>
+        </LazyErrorBoundary>
+      )}
 
     </div>
   );

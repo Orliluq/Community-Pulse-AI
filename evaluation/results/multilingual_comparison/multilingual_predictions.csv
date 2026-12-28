@@ -1,0 +1,91 @@
+id,language,text,expected_label,raw_label,predicted_label,is_correct,score,latency_ms
+P001,en,The weekly coding sessions have helped me understand topics I used to find difficult.,positive,positive,positive,True,0.679148,28.146
+P002,en,The volunteers are welcoming and always take time to answer beginner questions.,positive,positive,positive,True,0.857529,20.969
+P003,en,The new onboarding guide made joining the community much easier.,positive,positive,positive,True,0.762946,21.468
+P004,en,I enjoyed the cloud workshop and learned practical skills I can use in my project.,positive,positive,positive,True,0.853585,19.84
+P005,en,The mentors gave clear feedback that helped me improve my application.,positive,positive,positive,True,0.861867,23.813
+P006,en,The discussion channels make it easy to find people working on similar ideas.,positive,positive,positive,True,0.733993,19.101
+P007,en,Registration was simple and the event reminders arrived at the right time.,positive,positive,positive,True,0.6021,18.944
+P008,en,The hands-on exercises were useful and well explained.,positive,positive,positive,True,0.856547,17.66
+P009,en,"The documentation is clear, organized, and easy to follow.",positive,positive,positive,True,0.711733,18.856
+P010,en,The project showcase inspired me to finish and share my own work.,positive,positive,positive,True,0.847428,24.939
+P011,en,The support team handled my question quickly and thoughtfully.,positive,positive,positive,True,0.827883,18.744
+P012,en,I look forward to the monthly newsletter because it highlights genuinely useful resources.,positive,positive,positive,True,0.922439,20.211
+P013,en,The captions and session notes made the workshop more accessible to me.,positive,positive,positive,True,0.86032,28.21
+P014,en,The study group keeps me motivated and gives me a place to ask questions.,positive,positive,positive,True,0.881872,20.588
+P015,en,The community feedback form led to changes that made the sessions better.,positive,positive,positive,True,0.7012,23.217
+P016,en,The next workshop is scheduled for Thursday at 6 p.m.,neutral,neutral,neutral,True,0.807777,19.137
+P017,en,The community newsletter is sent on the first Monday of each month.,neutral,neutral,neutral,True,0.826524,18.564
+P018,en,Three beginner sessions are planned for the next learning cycle.,neutral,neutral,neutral,True,0.657252,19.274
+P019,en,Members can submit questions through the support form on the website.,neutral,neutral,neutral,True,0.817331,20.225
+P020,en,The recording of the previous session is available in the resource archive.,neutral,neutral,neutral,True,0.864773,22.148
+P021,en,Office hours take place on Tuesdays and Thursdays.,neutral,neutral,neutral,True,0.818686,20.187
+P022,en,The project channel is organized into separate topic threads.,neutral,neutral,neutral,True,0.863949,17.997
+P023,en,New members receive a confirmation email after completing registration.,neutral,neutral,neutral,True,0.721016,17.528
+P024,en,The event agenda includes five presentations and a question period.,neutral,neutral,neutral,True,0.869345,18.239
+P025,en,The reading group is discussing chapter four this week.,neutral,neutral,neutral,True,0.809741,17.525
+P026,en,The registration form asks participants to select their time zone.,neutral,neutral,neutral,True,0.834616,18.353
+P027,en,"The community platform provides channels for cloud, data, and web development.",neutral,neutral,neutral,True,0.67838,19.151
+P028,en,The next town hall is scheduled for the last Friday of the month.,neutral,neutral,neutral,True,0.808753,19.222
+P029,en,The mentorship program runs for eight weeks.,neutral,neutral,neutral,True,0.720504,16.327
+P030,en,The resource directory was updated on October 12.,neutral,neutral,neutral,True,0.868727,17.792
+P031,en,The workshop started late and nobody explained the delay.,negative,negative,negative,True,0.807563,18.654
+P032,en,I submitted two questions and neither received a response.,negative,negative,negative,True,0.527446,17.914
+P033,en,The onboarding instructions are confusing and leave out important steps.,negative,negative,negative,True,0.887676,18.396
+P034,en,The event platform kept disconnecting during the presentation.,negative,negative,negative,True,0.615728,17.301
+P035,en,The mentor cancelled our meeting without offering another time.,negative,negative,negative,True,0.814826,17.317
+P036,en,The documentation is outdated and several commands no longer work.,negative,negative,negative,True,0.830106,18.438
+P037,en,The registration page returned an error every time I tried to submit it.,negative,negative,negative,True,0.707558,18.187
+P038,en,The session moved too quickly and the examples were never explained.,negative,negative,negative,True,0.798816,18.761
+P039,en,The discussion channel is full of spam and is difficult to use.,negative,negative,negative,True,0.929672,17.993
+P040,en,The promised recording has still not been shared.,negative,neutral,neutral,False,0.603155,16.677
+P041,en,The support response ignored the issue I described.,negative,negative,negative,True,0.546557,16.413
+P042,en,The accessibility captions were missing from the live session.,negative,negative,negative,True,0.638558,18.561
+P043,en,The project review felt rushed and the feedback was not useful.,negative,negative,negative,True,0.890045,19.01
+P044,en,I received repeated event reminders after I had already cancelled.,negative,negative,negative,True,0.479218,18.51
+P045,en,The study group was announced but nobody shared the meeting details.,negative,neutral,neutral,False,0.811158,17.914
+P046,es,Las sesiones semanales de programación me han ayudado a entender temas que antes me costaban.,positive,positive,positive,True,0.738762,20.969
+P047,es,Las personas voluntarias reciben con amabilidad y responden las preguntas de quienes comienzan.,positive,positive,positive,True,0.55192,20.989
+P048,es,La nueva guía de bienvenida hizo mucho más sencillo unirme a la comunidad.,positive,positive,positive,True,0.803343,19.318
+P049,es,Disfruté el taller de cloud y aprendí habilidades prácticas para mi proyecto.,positive,positive,positive,True,0.876699,20.244
+P050,es,Las mentorías me dieron comentarios claros que me ayudaron a mejorar mi aplicación.,positive,positive,positive,True,0.872008,21.211
+P051,es,Los canales de conversación facilitan encontrar personas con intereses parecidos.,positive,positive,positive,True,0.736475,18.342
+P052,es,El registro fue sencillo y los recordatorios del evento llegaron a tiempo.,positive,positive,positive,True,0.585645,19.463
+P053,es,Los ejercicios prácticos fueron útiles y estuvieron bien explicados.,positive,positive,positive,True,0.891937,20.482
+P054,es,"La documentación es clara, ordenada y fácil de seguir.",positive,positive,positive,True,0.684006,18.266
+P055,es,La muestra de proyectos me animó a terminar y compartir mi propio trabajo.,positive,positive,positive,True,0.890408,18.995
+P056,es,El equipo de soporte respondió mi consulta con rapidez y atención.,positive,positive,positive,True,0.659938,20.019
+P057,es,Espero el boletín mensual porque comparte recursos que realmente puedo aprovechar.,positive,positive,positive,True,0.90039,22.839
+P058,es,Los subtítulos y las notas de la sesión hicieron el taller más accesible.,positive,positive,positive,True,0.799815,31.144
+P059,es,El grupo de estudio me mantiene motivada y me permite hacer preguntas.,positive,positive,positive,True,0.870202,18.754
+P060,es,El formulario de sugerencias permitió introducir mejoras en las sesiones.,positive,positive,positive,True,0.789223,19.818
+P061,es,El próximo taller está programado para el jueves a las seis de la tarde.,neutral,neutral,neutral,True,0.818304,19.874
+P062,es,El boletín de la comunidad se envía el primer lunes de cada mes.,neutral,neutral,neutral,True,0.86038,21.08
+P063,es,Hay tres sesiones para principiantes previstas para el próximo ciclo.,neutral,neutral,neutral,True,0.787265,18.864
+P064,es,Las personas miembros pueden enviar preguntas mediante el formulario del sitio web.,neutral,neutral,neutral,True,0.868462,18.83
+P065,es,La grabación de la sesión anterior está disponible en el archivo de recursos.,neutral,neutral,neutral,True,0.874578,19.902
+P066,es,Las horas de consulta se realizan los martes y jueves.,neutral,neutral,neutral,True,0.856521,18.073
+P067,es,El canal de proyectos está organizado en hilos por tema.,neutral,neutral,neutral,True,0.889454,18.628
+P068,es,Las personas nuevas reciben un correo de confirmación después del registro.,neutral,neutral,neutral,True,0.810763,19.045
+P069,es,La agenda del evento incluye cinco presentaciones y un espacio de preguntas.,neutral,neutral,neutral,True,0.86997,18.683
+P070,es,El grupo de lectura está revisando el capítulo cuatro esta semana.,neutral,neutral,neutral,True,0.83931,19.137
+P071,es,El formulario de inscripción solicita seleccionar una zona horaria.,neutral,neutral,neutral,True,0.865601,19.149
+P072,es,"La plataforma tiene canales de cloud, datos y desarrollo web.",neutral,neutral,neutral,True,0.826411,21.163
+P073,es,La próxima reunión general está programada para el último viernes del mes.,neutral,neutral,neutral,True,0.851645,18.009
+P074,es,El programa de mentoría tiene una duración de ocho semanas.,neutral,neutral,neutral,True,0.816343,17.657
+P075,es,El directorio de recursos se actualizó el doce de octubre.,neutral,neutral,neutral,True,0.759114,23.097
+P076,es,El taller comenzó tarde y nadie explicó el motivo del retraso.,negative,negative,negative,True,0.644032,23.581
+P077,es,Envié dos preguntas y ninguna recibió respuesta.,negative,negative,negative,True,0.528877,28.134
+P078,es,Las instrucciones de bienvenida son confusas y omiten pasos importantes.,negative,negative,negative,True,0.854686,18.504
+P079,es,La plataforma del evento se desconectó varias veces durante la presentación.,negative,negative,negative,True,0.518591,17.787
+P080,es,La persona mentora canceló la reunión y no propuso otra fecha.,negative,negative,negative,True,0.692464,22.533
+P081,es,La documentación está desactualizada y varios comandos ya no funcionan.,negative,negative,negative,True,0.757281,21.0
+P082,es,La página de registro mostró un error cada vez que intenté enviarlo.,negative,negative,negative,True,0.71086,21.287
+P083,es,La sesión avanzó demasiado rápido y nadie explicó los ejemplos.,negative,negative,negative,True,0.761862,18.858
+P084,es,El canal de conversación está lleno de spam y resulta difícil utilizarlo.,negative,negative,negative,True,0.879408,18.584
+P085,es,Todavía no han compartido la grabación que habían prometido.,negative,neutral,neutral,False,0.512332,18.61
+P086,es,La respuesta de soporte ignoró el problema que describí.,negative,negative,negative,True,0.545456,18.63
+P087,es,La sesión en vivo no tuvo los subtítulos de accesibilidad anunciados.,negative,negative,negative,True,0.497354,21.627
+P088,es,La revisión del proyecto fue apresurada y los comentarios no me sirvieron.,negative,negative,negative,True,0.854063,21.261
+P089,es,Recibí varios recordatorios del evento después de haber cancelado mi asistencia.,negative,neutral,neutral,False,0.532052,41.691
+P090,es,"Anunciaron el grupo de estudio, pero nunca compartieron los datos de la reunión.",negative,neutral,neutral,False,0.771008,53.405

@@ -33,6 +33,8 @@ cdk.out/
 # Generated SageMaker evaluation artifacts
 evaluation/results/*
 !evaluation/results/.gitkeep
+!evaluation/results/multilingual_comparison/
+!evaluation/results/multilingual_comparison/**
 
 # Local Lambda deployment artifacts
 backend/lambda/lambda-package/

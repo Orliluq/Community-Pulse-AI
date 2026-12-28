@@ -16,9 +16,11 @@
 *Diseñado y desarrollado por Orli Dun*
 
 ![Estado del proyecto](https://img.shields.io/badge/Estado-Desplegado_en_AWS-2E8B57?style=for-the-badge)
-![Pruebas backend](https://img.shields.io/badge/Pruebas_backend%2FCDK-117_superadas-2E8B57?style=for-the-badge)
-![Pruebas frontend](https://img.shields.io/badge/Pruebas_frontend-36_superadas-2E8B57?style=for-the-badge)
-![Evaluación](https://img.shields.io/badge/Piloto_SageMaker-90_registros-3178C6?style=for-the-badge)
+![Pruebas backend](https://img.shields.io/badge/Pruebas_Python-174_superadas-2E8B57?style=for-the-badge)
+![Pruebas frontend](https://img.shields.io/badge/Pruebas_frontend-40_superadas-2E8B57?style=for-the-badge)
+![JS inicial](https://img.shields.io/badge/JS_inicial-335_kB_(--63.1%25)-2E8B57?style=for-the-badge)
+![Evaluación](https://img.shields.io/badge/XLM--RoBERTa_ES-93.33%25_(+60pp)-3178C6?style=for-the-badge)
+![Evaluación Piloto](https://img.shields.io/badge/Piloto_SageMaker-90_registros-3178C6?style=for-the-badge)
 ![Licencia](https://img.shields.io/badge/Licencia-MIT-blue?style=for-the-badge)
 
 ### 🚀 Live Demo
@@ -31,6 +33,8 @@ Aplicación desplegada mediante AWS Amplify Hosting.
 
 ---
 
+> **Actualización de ingeniería — 28 de diciembre de 2026.** Se completaron y fusionaron en `main` las **5 fases de maduración técnica** ([PR #5](https://github.com/Orliluq/Community-Pulse-AI/pull/5) a [PR #9](https://github.com/Orliluq/Community-Pulse-AI/pull/9)): evaluación local del modelo multilingüe `XLM-RoBERTa` (**93.33%** en español, **+60.00 pp** frente al baseline), optimización del frontend (**−63.1%** en JS inicial, 0 advertencias de Vite), reconciliación CDK de solo lectura con `cdk diff` reproducible, flujo asíncrono de API (`HTTP 202` + `job_id` + polling retrocompatible) y protocolo ejecutable de evaluación con datos reales consentidos, desidentificados y `test_holdout` sellado por SHA-256. Suite actual: **174 pruebas Python** (`9 skipped` solo AWS en vivo) y **40 pruebas Vitest** en verde.
+
 > **Cambio de arquitectura — noviembre de 2026.** Como la invocación de Amazon Bedrock seguía bloqueada por autorización de la cuenta, la etapa generativa se trasladó a un **LLM de pesos abiertos (`Qwen/Qwen2.5-7B-Instruct`) alojado en un endpoint de Amazon SageMaker en tiempo real con GPU** (contenedor Hugging Face TGI). Todo sigue dentro de AWS. Bedrock permanece en el código como proveedor alternativo seleccionable con `LLM_PROVIDER=bedrock`. Este cambio está implementado y probado con pruebas unitarias y de CDK; el endpoint del LLM todavía debe desplegarse y validarse en la cuenta (ver [Despliegue del LLM en SageMaker](#despliegue-del-llm-en-sagemaker)).
 
 > **Estado del proyecto — actualizado el 21 de noviembre de 2026.** Community Pulse AI cuenta con un frontend desplegado públicamente en AWS Amplify Hosting y un backend operativo sobre Amazon API Gateway, AWS Lambda y Amazon SageMaker. La API respondió correctamente con HTTP 200 durante las pruebas en producción. Se completó un piloto sintético de evaluación de 90 registros contra el endpoint desplegado de SageMaker. La exportación CSV y JSON también fue validada. La integración con Amazon Bedrock Nova Lite está implementada en el código, pero la invocación del modelo continúa bloqueada por autorización de AWS. El despliegue de Amplify fue satisfactorio; queda pendiente completar una prueba integral desde la URL pública para verificar el comportamiento del frontend y su comunicación con la API.
@@ -39,6 +43,7 @@ Aplicación desplegada mediante AWS Amplify Hosting.
 
 1. [Descripción del proyecto](#1--descripción-del-proyecto)
 2. [Estado actual de la implementación](#2--estado-actual-de-la-implementación)
+   - [Avances del 28 de diciembre de 2026 (Fases 1 a 5)](#-avances-del-28-de-diciembre-de-2026-fases-1-a-5)
 3. [Arquitectura](#3--arquitectura)
 4. [Servicios de AWS y tecnologías](#4--servicios-de-aws-y-tecnologías)
 5. [Modelos y resultados de evaluación](#5--modelos-y-resultados-de-evaluación)
@@ -122,6 +127,169 @@ El siguiente estado refleja comprobaciones realizadas el **21 de noviembre de 20
 | Validación de respuestas | El frontend rechaza respuestas de la API mal formadas y el informe avisa si conteos, porcentajes o etiquetas no cuadran. | Pruebas de `reportModel` y `sentimentEngine` |
 | Validación en AWS | Script `scripts/validate_aws_deployment.py` y pruebas `backend/tests/test_live_aws.py` (`CP_LIVE_AWS=1`) para validar el despliegue y la inferencia real. La salida oculta ARNs, cuentas y URLs. | Lógica probada con mocks; pendiente la ejecución en vivo |
 | Seguridad | La URL de API Gateway del README se reemplazó por un marcador (`https://<api-id>...`). | Revisión del diff |
+
+### 🚀 Avances del 28 de diciembre de 2026 (Fases 1 a 5)
+
+Se completó una secuencia de 5 mejoras orientadas a producción, todas validadas con pruebas automatizadas y revisión de código:
+
+| Fase | Objetivo | Resultado verificado | PR / Artefacto principal |
+|---|---|---|---|
+| **1. Evaluación multilingüe** | Medir si `twitter-xlm-roberta-base-sentiment` mejora el español sin degradar el inglés | **94.44%** accuracy global (**+32.22 pp**); **93.33%** en español (**+60.00 pp**); **95.56%** en inglés (**+4.44 pp**) | [PR #5](https://github.com/Orliluq/Community-Pulse-AI/pull/5) · [`MULTILINGUAL_MODEL_COMPARISON.md`](evaluation/MULTILINGUAL_MODEL_COMPARISON.md) |
+| **2. Optimización frontend** | Eliminar la advertencia de Vite (> 500 kB) y reducir la carga inicial | JS inicial **909.88 kB → 335.44 kB** (**−63.1%**; **98.20 kB** gzip), **0** advertencias Vite, `LazyErrorBoundary` | [PR #6](https://github.com/Orliluq/Community-Pulse-AI/pull/6) · [`frontend/vite.config.ts`](frontend/vite.config.ts) |
+| **3. Reconciliación CDK** | Auditar drift sin mutar AWS y preparar `cdk diff` reproducible | Auditoría offline/live con redacción de secretos, hash de código Lambda y `--no-change-set` | [PR #7](https://github.com/Orliluq/Community-Pulse-AI/pull/7) · [`scripts/reconcile_cdk.py`](scripts/reconcile_cdk.py) |
+| **4. Resiliencia de API** | Diseñar flujo asíncrono con `job_id`, estado y polling sin romper `POST /analyze` | `HTTP 202` + `GET /analyze/jobs/{job_id}` + DynamoDB TTL 24 h (gzip > 200 KiB) + polling transparente en frontend | [PR #8](https://github.com/Orliluq/Community-Pulse-AI/pull/8) · [`docs/API_ASYNC_RESILIENCE.md`](docs/API_ASYNC_RESILIENCE.md) |
+| **5. Datos reales** | Protocolo consentido, desidentificado, multi-revisor y holdout independiente | CLI offline (`deidentify`, `adjudicate`, `split`), Cohen's/Fleiss' κ ≥ 0.75 por idioma y `test_holdout` sellado con SHA-256 | [PR #9](https://github.com/Orliluq/Community-Pulse-AI/pull/9) · [`REAL_DATA_EVALUATION_PROTOCOL.md`](evaluation/REAL_DATA_EVALUATION_PROTOCOL.md) |
+
+---
+
+#### 📊 Fase 1 — Comparativa multilingüe (`RoBERTa` vs `XLM-RoBERTa`, piloto n = 90)
+
+Evaluación local determinista en CPU sobre el mismo piloto bilingüe intacto ([`sentiment_pilot_bilingual.csv`](evaluation/datasets/sentiment_pilot_bilingual.csv), 45 EN + 45 ES):
+
+| Métrica | Baseline (`twitter-roberta-base-sentiment`) | Candidato (`twitter-xlm-roberta-base-sentiment`) | Mejora |
+|---|---:|---:|---:|
+| **Accuracy global (n = 90)** | 62.22% (56/90) | **94.44% (85/90)** | **+32.22 pp** |
+| **Accuracy inglés (n = 45)** | 91.11% (41/45) | **95.56% (43/45)** | **+4.44 pp** |
+| **Accuracy español (n = 45)** | 33.33% (15/45) | **93.33% (42/45)** | **+60.00 pp** |
+| **Macro F1 global** | 61.80% | **94.41%** | **+32.60 pp** |
+| **Macro F1 inglés** | 91.05% | **95.54%** | **+4.48 pp** |
+| **Macro F1 español** | 16.67% | **93.27%** | **+76.60 pp** |
+
+> **Impacto en español:** el baseline colapsó a `neutral` en 45/45 comentarios en español; `XLM-RoBERTa` corrigió 27 comentarios en español y 3 en inglés con **cero inversiones** entre `positive` y `negative`. Los 5 errores restantes son quejas operativas en tono factual clasificadas como `neutral`.
+
+<table>
+  <tr>
+    <th align="center">Baseline — Español (33.33%)</th>
+    <th align="center">Candidato XLM-RoBERTa — Español (93.33%)</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="evaluation/results/multilingual_comparison/confusion_matrix_baseline_es.png" alt="Matriz de confusión Baseline Español" width="420" />
+    </td>
+    <td align="center">
+      <img src="evaluation/results/multilingual_comparison/confusion_matrix_multilingual_es.png" alt="Matriz de confusión XLM-RoBERTa Español" width="420" />
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary>📈 Ver matrices de confusión globales y en inglés</summary>
+
+<table>
+  <tr>
+    <th align="center">Baseline — Global (62.22%)</th>
+    <th align="center">XLM-RoBERTa — Global (94.44%)</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="evaluation/results/multilingual_comparison/confusion_matrix_baseline.png" alt="Matriz de confusión Baseline Global" width="420" />
+    </td>
+    <td align="center">
+      <img src="evaluation/results/multilingual_comparison/confusion_matrix_multilingual.png" alt="Matriz de confusión XLM-RoBERTa Global" width="420" />
+    </td>
+  </tr>
+  <tr>
+    <th align="center">Baseline — Inglés (91.11%)</th>
+    <th align="center">XLM-RoBERTa — Inglés (95.56%)</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="evaluation/results/multilingual_comparison/confusion_matrix_baseline_en.png" alt="Matriz de confusión Baseline Inglés" width="420" />
+    </td>
+    <td align="center">
+      <img src="evaluation/results/multilingual_comparison/confusion_matrix_multilingual_en.png" alt="Matriz de confusión XLM-RoBERTa Inglés" width="420" />
+    </td>
+  </tr>
+</table>
+
+</details>
+
+---
+
+#### ⚡ Fase 2 — Optimización del bundle frontend (Vite)
+
+Se eliminó la advertencia de Vite (> 500 kB) sin subir `chunkSizeWarningLimit`, diferenciando los chunks pesados y sustituyendo `motion` por animaciones CSS nativas con soporte `prefers-reduced-motion`:
+
+| Métrica de compilación | Antes | Después | Cambio |
+|---|---:|---:|---:|
+| **JS inicial (`index` + `react-vendor`)** | 909.88 kB (262.91 kB gzip) | **335.44 kB (98.20 kB gzip)** | **−63.1%** |
+| **Gráfica `recharts` (`SentimentTimelineChart`)** | En bundle inicial | Chunk diferido (`lazy`, 429.93 kB) | Solo se descarga al abrir la vista |
+| **Librería `motion` (402 módulos)** | ~119 kB minificados | **Eliminada** (CSS en `index.css`) | −100% |
+| **Tabs/modal (`ArchitectureViewer`, `CodeExplorer`, `ApiSettingsModal`)** | En bundle inicial | Chunks `lazy` (9–11 kB c/u) + `LazyErrorBoundary` | Resiliente a fallos de red |
+| **Advertencia de Vite (> 500 kB)** | ⚠️ Presente | ✅ **Eliminada** | 0 advertencias |
+
+---
+
+#### 🛡️ Fase 3 — Reconciliación CDK (solo lectura)
+
+Antes de cualquier despliegue en AWS, [`scripts/reconcile_cdk.py`](scripts/reconcile_cdk.py) y [`infrastructure/CDK_RECONCILIATION.md`](infrastructure/CDK_RECONCILIATION.md) permiten auditar el stack sin crear cambios:
+
+- Detecta nombres físicos fijos que bloquean reemplazos en CloudFormation (`SentimentModel.ModelName`, `SentimentEndpointConfig.EndpointConfigName`).
+- Compara plantillas por proveedor (`LLM_PROVIDER=sagemaker` con 24 recursos + GPU `ml.g5.xlarge` vs `bedrock` con 21 recursos) y calcula el hash SHA-256 del código fuente de Lambda frente al paquete desplegado.
+- Ejecuta `cdk diff --no-change-set` con región fijada (`us-east-2`) y redacción automática de ARNs, cuentas y URLs.
+
+---
+
+#### 🔄 Fase 4 — Resiliencia de API (flujo asíncrono retrocompatible)
+
+Para tolerar arranques en frío de SageMaker y lotes grandes sin chocar con el límite de ~29 s de API Gateway, se añadió un flujo asíncrono opt-in que preserva al 100% `POST /analyze`:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant FE as Frontend (sentimentEngine.ts)
+    participant APIGW as API Gateway
+    participant API as Lambda (API Handler)
+    participant DDB as DynamoDB (TTL 24h)
+    participant WK as Lambda (Worker 55s)
+
+    alt Contrato síncrono (por defecto)
+        FE->>APIGW: POST /analyze
+        APIGW->>API: Invoke
+        API-->>FE: HTTP 200 AnalysisResponse
+    else Flujo asíncrono (POST /analyze/jobs o ?async=true)
+        FE->>APIGW: POST /analyze/jobs
+        APIGW->>API: Invoke
+        API->>DDB: PutItem (job_id UUIDv4, status=queued, ttl=+24h)
+        API--)WK: Lambda Invoke (Event)
+        API-->>FE: HTTP 202 {job_id, status_url, poll_after_ms}
+        WK->>DDB: UpdateItem (Condition: status=queued → processing)
+        WK->>WK: SageMaker Sentiment + LLM Insights (55s budget)
+        WK->>DDB: UpdateItem (status=completed + result_json / gzip >200 KiB)
+        loop Polling con backoff acotado y AbortController por deadline
+            FE->>APIGW: GET /analyze/jobs/{job_id}
+            APIGW->>API: Invoke
+            API->>DDB: GetItem (detecta processing atascado >180s)
+            API-->>FE: HTTP 200 {status, result | error}
+        end
+    end
+```
+
+---
+
+#### 🧪 Fase 5 — Protocolo de evaluación con datos reales
+
+Para validar mejoras de modelo más allá del piloto sintético, [`evaluation/scripts/prepare_real_dataset.py`](evaluation/scripts/prepare_real_dataset.py) implementa el pipeline completo offline (stdlib Python, datos reales ignorados por Git en `evaluation/datasets/real/`):
+
+```mermaid
+flowchart LR
+    A[Ingesta consentida<br/>opt-in + consent_id] -->|deidentify| B[Desidentificación PII<br/>+ neutralización CSV]
+    B --> C[Revisión manual PII<br/>obligatoria]
+    C --> D[Anotación ciega<br/>≥ 2 revisores]
+    D -->|adjudicate| E[Acuerdo IAA<br/>Cohen / Fleiss κ ≥ 0.75<br/>global y por idioma]
+    E -->|disagreements.csv| F[Adjudicación humana<br/>gold.csv]
+    E -->|consensus.csv| F
+    F -->|split| G[dev.csv 70%<br/>análisis y selección]
+    F -->|split| H[test_holdout.csv 30%<br/>bloqueado SHA-256]
+```
+
+#### ✅ Estado consolidado de pruebas (28 de diciembre de 2026)
+
+| Suite | Comando | Resultado |
+|---|---|---|
+| **Python (backend + CDK + evaluación)** | `pytest backend/tests infrastructure/tests evaluation/tests -q` | ✅ **174 passed**, 9 skipped (solo live AWS) |
+| **Frontend (Vitest)** | `cd frontend && npm test` | ✅ **40 passed** (3 archivos) |
+| **Tipado y compilación frontend** | `cd frontend && npm run lint && npm run build` | ✅ **0 errores**, **0 advertencias Vite** |
 
 ### URL pública
 

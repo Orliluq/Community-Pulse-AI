@@ -250,6 +250,18 @@ def test_llm_access_denied_error_marks_drift_and_incomplete_cfn_fails_exit_code(
     assert rc.compute_live_exit_code({**base_ok, "cdk_diff": {"exit_code": 1}}) == 1
 
 
+def test_diff_templates_ignores_cdk_asset_zip_s3key_bytecode_hash(bedrock_template):
+    import copy
+
+    deployed = copy.deepcopy(bedrock_template)
+    for res in deployed["Resources"].values():
+        if res.get("Type") == "AWS::Lambda::Function":
+            res["Properties"]["Code"]["S3Key"] = "a" * 64 + ".zip"
+
+    diff = rc.diff_templates(deployed, bedrock_template)
+    assert diff.modified_resources == []
+
+
 def test_redact_masks_sensitive_aws_identifiers():
     raw = (
         "arn:aws:iam::123456789012:role/CommunityPulseLambdaRole "

@@ -240,12 +240,17 @@ def audit_template(template: dict[str, Any], *, target_region: str = EXPECTED_RE
     return findings
 
 
-def _normalise_for_diff(value: Any) -> Any:
-    """Normalise noisy asset hashes / metadata when comparing CloudFormation properties."""
+_CDK_ASSET_ZIP_RE = re.compile(r"^[0-9a-f]{64}\.zip$")
+
+
+def _normalise_for_diff(value: Any, *, key: str | None = None) -> Any:
+    """Normalise noisy CDK asset zip hashes when comparing CloudFormation properties."""
     if isinstance(value, dict):
-        return {k: _normalise_for_diff(v) for k, v in sorted(value.items())}
+        return {k: _normalise_for_diff(v, key=k) for k, v in sorted(value.items())}
     if isinstance(value, list):
         return [_normalise_for_diff(v) for v in value]
+    if key == "S3Key" and isinstance(value, str) and _CDK_ASSET_ZIP_RE.match(value):
+        return "<cdk-asset-zip>"
     return value
 
 

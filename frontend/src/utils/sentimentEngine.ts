@@ -1,5 +1,17 @@
-import { AnalysisResponse, CommentResult, SentimentLabel } from '../types';
+import {
+  AnalysisResponse,
+  AsyncJobAcceptedResponse,
+  AsyncJobStatusResponse,
+  CommentResult,
+  SentimentLabel,
+} from '../types';
 import { assertAnalysisShape } from './reportModel';
+
+const DEFAULT_POLL_INTERVAL_MS = 1500;
+const MAX_POLL_INTERVAL_MS = 5000;
+const DEFAULT_POLL_TIMEOUT_MS = 90_000;
+const MAX_TRANSIENT_POLL_ERRORS = 3;
+const TRANSIENT_HTTP_STATUSES = new Set([429, 502, 503, 504]);
 
 // Lexicon for Twitter-RoBERTa 3-class sentiment estimation
 const POSITIVE_PATTERNS = [
@@ -164,6 +176,106 @@ export function generateBedrockInsights(
   };
 }
 
+export interface PollJobOptions {
+  initialDelayMs?: number;
+  maxIntervalMs?: number;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+function buildStatusEndpoint(baseApiUrl: string, jobId: string, statusUrl?: string): string {
+  const cleanBase = baseApiUrl.replace(/\/$/, '');
+  if (statusUrl && statusUrl.startsWith('/') && !statusUrl.startsWith('//')) {
+    return `${cleanBase}${statusUrl}`;
+  }
+  return `${cleanBase}/analyze/jobs/${encodeURIComponent(jobId)}`;
+}
+
+async function sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    throw new Error('Analysis polling was cancelled.');
+  }
+  await new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Error('Analysis polling was cancelled.'));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+export async function pollAnalysisJob(
+  baseApiUrl: string,
+  accepted: AsyncJobAcceptedResponse,
+  options: PollJobOptions = {}
+): Promise<AnalysisResponse> {
+  if (!accepted.job_id || typeof accepted.job_id !== 'string') {
+    throw new Error('API returned HTTP 202 without a valid job_id.');
+  }
+
+  const statusEndpoint = buildStatusEndpoint(baseApiUrl, accepted.job_id, accepted.status_url);
+  const maxIntervalMs = options.maxIntervalMs ?? MAX_POLL_INTERVAL_MS;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_POLL_TIMEOUT_MS;
+  const deadline = Date.now() + timeoutMs;
+
+  let delayMs = Math.min(
+    maxIntervalMs,
+    Math.max(100, options.initialDelayMs ?? accepted.poll_after_ms ?? DEFAULT_POLL_INTERVAL_MS)
+  );
+  let transientErrors = 0;
+
+  while (Date.now() < deadline) {
+    const waitMs = Math.min(delayMs, Math.max(0, deadline - Date.now()));
+    if (waitMs > 0) {
+      await sleepWithAbort(waitMs, options.signal);
+    }
+
+    const res = await fetch(statusEndpoint, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: options.signal,
+    });
+
+    if (TRANSIENT_HTTP_STATUSES.has(res.status)) {
+      transientErrors += 1;
+      if (transientErrors > MAX_TRANSIENT_POLL_ERRORS) {
+        throw new Error(`Polling job ${accepted.job_id} failed after repeated HTTP ${res.status} responses.`);
+      }
+      delayMs = Math.min(maxIntervalMs, Math.round(delayMs * 1.5));
+      continue;
+    }
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+      throw new Error(err.message || err.error || `Job status check returned HTTP ${res.status}`);
+    }
+
+    transientErrors = 0;
+    const job = (await res.json()) as AsyncJobStatusResponse;
+
+    if (job.status === 'completed') {
+      return assertAnalysisShape(job.result);
+    }
+    if (job.status === 'failed') {
+      throw new Error(job.error || `Analysis job ${accepted.job_id} failed.`);
+    }
+    if (job.status !== 'queued' && job.status !== 'processing') {
+      throw new Error(`Unexpected analysis job status: ${String(job.status)}`);
+    }
+
+    const nextHint = typeof job.poll_after_ms === 'number' && job.poll_after_ms > 0
+      ? job.poll_after_ms
+      : Math.round(delayMs * 1.3);
+    delayMs = Math.min(maxIntervalMs, Math.max(100, nextHint));
+  }
+
+  throw new Error(`Analysis job ${accepted.job_id} timed out after ${Math.round(timeoutMs / 1000)}s.`);
+}
+
 export async function processCommentsPipeline(
   comments: string[],
   customApiUrl?: string
@@ -179,46 +291,50 @@ export async function processCommentsPipeline(
     throw new Error('Maximum 50 comments per analysis batch.');
   }
 
-  // If custom API URL provided and valid, call the live API Gateway endpoint
   // Use the custom API URL when provided; otherwise use VITE_API_URL.
   const apiUrl = customApiUrl?.trim() || import.meta.env.VITE_API_URL;
 
   // If an API URL is available, call the live API Gateway endpoint.
   if (apiUrl && apiUrl.startsWith('http')) {
+    const cleanBase = apiUrl.replace(/\/$/, '');
+    const endpoint = `${cleanBase}/analyze`;
 
-const endpoint = `${apiUrl.replace(/\/$/, '')}/analyze`;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ comments: sanitized })
+      });
 
-for (let attempt = 0; attempt < 2; attempt++) {
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ comments: sanitized })
-  });
+      // API Gateway timed out. Give SageMaker time to finish its cold start.
+      if (res.status === 504 && attempt === 0) {
+        console.warn(
+          'API Gateway timeout. Retrying once after SageMaker initialization...'
+        );
 
-  // API Gateway timed out. Give SageMaker time to finish its cold start.
-  if (res.status === 504 && attempt === 0) {
-    console.warn(
-      'API Gateway timeout. Retrying once after SageMaker initialization...'
-    );
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        continue;
+      }
 
-    await new Promise(resolve => setTimeout(resolve, 3000));
-    continue;
-  }
+      if (res.status === 202) {
+        const accepted = (await res.json()) as AsyncJobAcceptedResponse;
+        return pollAnalysisJob(cleanBase, accepted);
+      }
 
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({
-      error: `HTTP ${res.status}`
-    }));
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({
+          error: `HTTP ${res.status}`
+        }));
 
-    throw new Error(
-      err.message || err.error || `API returned HTTP ${res.status}`
-    );
-  }
+        throw new Error(
+          err.message || err.error || `API returned HTTP ${res.status}`
+        );
+      }
 
-  return assertAnalysisShape(await res.json());
-}
+      return assertAnalysisShape(await res.json());
+    }
 
-throw new Error('Analysis failed after retrying the API request.');
+    throw new Error('Analysis failed after retrying the API request.');
   }
 
   // Built-in AWS pipeline emulator

@@ -65,6 +65,13 @@ def normalise_text_key(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip().lower())
 
 
+def neutralize_csv_cell(value: str) -> str:
+    """Prevent spreadsheet formula execution when human reviewers open CSVs."""
+    if value and value.lstrip(" ")[0:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
 def scrub_pii(text: str) -> tuple[str, dict[str, int]]:
     """Replace common PII patterns with typed placeholders and return counts."""
     counts: dict[str, int] = {}
@@ -179,8 +186,8 @@ def run_deidentify(
             {
                 "id": rid,
                 "language": language,
-                "text": cleaned,
-                "source_channel": (row.get("source_channel") or "").strip(),
+                "text": neutralize_csv_cell(cleaned),
+                "source_channel": neutralize_csv_cell((row.get("source_channel") or "").strip()),
                 "needs_manual_pii_review": "true" if flag_manual else "false",
             }
         )
@@ -223,7 +230,7 @@ def cohens_kappa(labels_a: list[str], labels_b: list[str]) -> float | None:
     counts_b = Counter(labels_b)
     expected = sum((counts_a[c] / n) * (counts_b[c] / n) for c in VALID_LABELS)
     if math.isclose(1.0 - expected, 0.0, abs_tol=1e-12):
-        return 1.0 if math.isclose(observed, 1.0, abs_tol=1e-12) else 0.0
+        return None
     return (observed - expected) / (1.0 - expected)
 
 
@@ -248,21 +255,24 @@ def fleiss_kappa(item_label_lists: list[list[str]]) -> float | None:
     p_bar = p_i_sum / n_items
     p_e = sum((category_totals[cat] / total_ratings) ** 2 for cat in VALID_LABELS)
     if math.isclose(1.0 - p_e, 0.0, abs_tol=1e-12):
-        return 1.0 if math.isclose(p_bar, 1.0, abs_tol=1e-12) else 0.0
+        return None
     return (p_bar - p_e) / (1.0 - p_e)
 
 
 def _compute_iaa_metrics(
     items: dict[str, dict[str, Any]],
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], float | None]:
     multi_rated = [it for it in items.values() if len(it["ratings"]) >= 2]
     if not multi_rated:
-        return {
-            "multi_rated_items": 0,
-            "exact_agreement_rate": None,
-            "cohens_kappa": None,
-            "fleiss_kappa": None,
-        }
+        return (
+            {
+                "multi_rated_items": 0,
+                "exact_agreement_rate": None,
+                "cohens_kappa": None,
+                "fleiss_kappa": None,
+            },
+            None,
+        )
 
     exact = sum(1 for it in multi_rated if len(set(it["ratings"].values())) == 1)
     exact_rate = exact / len(multi_rated)
@@ -279,12 +289,16 @@ def _compute_iaa_metrics(
             )
 
     fk = fleiss_kappa([list(it["ratings"].values()) for it in multi_rated])
-    return {
-        "multi_rated_items": len(multi_rated),
-        "exact_agreement_rate": round(exact_rate, 4),
-        "cohens_kappa": round(ck, 4) if ck is not None else None,
-        "fleiss_kappa": round(fk, 4) if fk is not None else None,
-    }
+    raw_primary = ck if ck is not None else fk
+    return (
+        {
+            "multi_rated_items": len(multi_rated),
+            "exact_agreement_rate": round(exact_rate, 4),
+            "cohens_kappa": round(ck, 4) if ck is not None else None,
+            "fleiss_kappa": round(fk, 4) if fk is not None else None,
+        },
+        raw_primary,
+    )
 
 
 def run_adjudicate(
@@ -354,7 +368,7 @@ def run_adjudicate(
                 {
                     "id": rid,
                     "language": it["language"],
-                    "text": it["text"],
+                    "text": neutralize_csv_cell(it["text"]),
                     "annotator_labels": json.dumps(ratings, ensure_ascii=False, sort_keys=True),
                     "expected_label": "",
                     "adjudication_notes": "",
@@ -376,20 +390,26 @@ def run_adjudicate(
         writer.writeheader()
         writer.writerows(disagreement_rows)
 
-    overall_iaa = _compute_iaa_metrics(items)
+    overall_iaa, overall_raw_kappa = _compute_iaa_metrics(items)
     by_language: dict[str, Any] = {}
+    language_raw_kappas: dict[str, float | None] = {}
     for lang in sorted({it["language"] for it in items.values()}):
         lang_items = {k: v for k, v in items.items() if v["language"] == lang}
-        by_language[lang] = _compute_iaa_metrics(lang_items)
+        lang_iaa, lang_raw = _compute_iaa_metrics(lang_items)
+        by_language[lang] = lang_iaa
+        language_raw_kappas[lang] = lang_raw
 
-    primary_kappa = overall_iaa["cohens_kappa"] if overall_iaa["cohens_kappa"] is not None else overall_iaa["fleiss_kappa"]
+    overall_ok = overall_raw_kappa is not None and overall_raw_kappa >= kappa_threshold
+    languages_ok = bool(language_raw_kappas) and all(
+        k is not None and k >= kappa_threshold for k in language_raw_kappas.values()
+    )
     report = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "total_items": len(items),
         "consensus_items": len(consensus_rows),
         "disagreement_items": len(disagreement_rows),
         "kappa_threshold": kappa_threshold,
-        "meets_threshold": primary_kappa is not None and primary_kappa >= kappa_threshold,
+        "meets_threshold": overall_ok and languages_ok,
         "overall": overall_iaa,
         "by_language": by_language,
     }
@@ -409,9 +429,18 @@ def run_split(
     *,
     holdout_ratio: float = 0.30,
     seed: int = 42,
+    force_overwrite: bool = False,
 ) -> dict[str, Any]:
     if not (0.05 <= holdout_ratio <= 0.50):
         raise ValueError("holdout_ratio must be between 0.05 and 0.50.")
+
+    existing_manifest = output_dir / "split_manifest.json"
+    existing_holdout = output_dir / "test_holdout.csv"
+    if not force_overwrite and (existing_manifest.exists() or existing_holdout.exists()):
+        raise ValueError(
+            f"Refusing to overwrite existing locked holdout in '{output_dir}'. "
+            "Use a new output directory or pass --force-overwrite explicitly."
+        )
 
     required = {"id", "language", "expected_label", "text"}
     with input_path.open("r", encoding="utf-8", newline="") as fh:
@@ -545,6 +574,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_split.add_argument("--output-dir", type=Path, required=True)
     p_split.add_argument("--holdout-ratio", type=float, default=0.30)
     p_split.add_argument("--seed", type=int, default=42)
+    p_split.add_argument(
+        "--force-overwrite",
+        action="store_true",
+        help="Allow overwriting an existing locked holdout split in --output-dir.",
+    )
 
     return parser
 
@@ -573,6 +607,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.output_dir,
                 holdout_ratio=args.holdout_ratio,
                 seed=args.seed,
+                force_overwrite=args.force_overwrite,
             )
         else:
             raise ValueError(f"Unknown command: {args.command}")

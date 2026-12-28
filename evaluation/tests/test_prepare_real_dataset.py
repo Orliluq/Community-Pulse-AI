@@ -219,3 +219,75 @@ def test_split_blocks_residual_pii_and_duplicate_texts(tmp_path: Path):
     )
     with pytest.raises(ValueError, match="duplicate text"):
         prd.run_split(gold_dup, tmp_path / "out2")
+
+
+def test_deidentify_neutralizes_spreadsheet_formulas(tmp_path: Path):
+    intake = _write_csv(
+        tmp_path / "intake.csv",
+        ["record_id", "consent_id", "consent_verified", "collected_at", "source_channel", "language", "raw_text"],
+        [
+            {
+                "record_id": "R1",
+                "consent_id": "C1",
+                "consent_verified": "true",
+                "collected_at": "2026-12-28T00:00:00Z",
+                "source_channel": "=HYPERLINK(\"http://evil\")",
+                "language": "en",
+                "raw_text": "=CMD|' /C calc'!A0",
+            }
+        ],
+    )
+    out = tmp_path / "deid.csv"
+    prd.run_deidentify(intake, out)
+    row = _read_csv(out)[0]
+    assert row["text"].startswith("'=")
+    assert row["source_channel"].startswith("'=")
+
+
+def test_kappa_is_none_when_all_ratings_use_one_label():
+    assert prd.cohens_kappa(["positive", "positive"], ["positive", "positive"]) is None
+    assert prd.fleiss_kappa([["positive", "positive"], ["positive", "positive"]]) is None
+
+
+def test_adjudicate_threshold_enforces_per_language_and_unrounded_kappa(tmp_path: Path):
+    # Spanish has perfect kappa=1.0 (3 balanced items), English has kappa=0.0 (2 items with 1 disagreement)
+    rows = [
+        {"id": "1", "language": "es", "text": "es pos", "annotator_id": "a1", "label": "positive"},
+        {"id": "1", "language": "es", "text": "es pos", "annotator_id": "a2", "label": "positive"},
+        {"id": "2", "language": "es", "text": "es neg", "annotator_id": "a1", "label": "negative"},
+        {"id": "2", "language": "es", "text": "es neg", "annotator_id": "a2", "label": "negative"},
+        {"id": "3", "language": "es", "text": "es neu", "annotator_id": "a1", "label": "neutral"},
+        {"id": "3", "language": "es", "text": "es neu", "annotator_id": "a2", "label": "neutral"},
+        {"id": "4", "language": "es", "text": "es pos2", "annotator_id": "a1", "label": "positive"},
+        {"id": "4", "language": "es", "text": "es pos2", "annotator_id": "a2", "label": "positive"},
+        {"id": "7", "language": "es", "text": "es neg2", "annotator_id": "a1", "label": "negative"},
+        {"id": "7", "language": "es", "text": "es neg2", "annotator_id": "a2", "label": "negative"},
+        {"id": "8", "language": "es", "text": "es neu2", "annotator_id": "a1", "label": "neutral"},
+        {"id": "8", "language": "es", "text": "es neu2", "annotator_id": "a2", "label": "neutral"},
+        {"id": "5", "language": "en", "text": "en pos", "annotator_id": "a1", "label": "positive"},
+        {"id": "5", "language": "en", "text": "en pos", "annotator_id": "a2", "label": "positive"},
+        {"id": "6", "language": "en", "text": "en neg", "annotator_id": "a1", "label": "negative"},
+        {"id": "6", "language": "en", "text": "en neg", "annotator_id": "a2", "label": "neutral"},
+    ]
+    sheet = _write_csv(tmp_path / "lang_gate.csv", ["id", "language", "text", "annotator_id", "label"], rows)
+    report = prd.run_adjudicate([sheet], tmp_path / "c.csv", tmp_path / "d.csv", kappa_threshold=0.75)
+    assert report["overall"]["cohens_kappa"] >= 0.75
+    assert report["by_language"]["en"]["cohens_kappa"] < 0.75
+    assert report["meets_threshold"] is False
+
+
+def test_split_refuses_to_overwrite_locked_holdout_without_force(tmp_path: Path):
+    rows = [
+        {"id": f"G{i}", "language": "en", "expected_label": "positive", "text": f"Clean comment {i}"}
+        for i in range(4)
+    ]
+    gold = _write_csv(tmp_path / "gold.csv", ["id", "language", "expected_label", "text"], rows)
+    out_dir = tmp_path / "splits"
+    prd.run_split(gold, out_dir)
+
+    with pytest.raises(ValueError, match="locked holdout"):
+        prd.run_split(gold, out_dir)
+
+    # Explicit force_overwrite succeeds
+    manifest = prd.run_split(gold, out_dir, force_overwrite=True)
+    assert manifest["holdout_locked"] is True

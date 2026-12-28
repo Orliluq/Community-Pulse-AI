@@ -9,7 +9,6 @@ import {
   ArrowDown,
   Minus,
 } from 'lucide-react';
-import { motion } from 'motion/react';
 import { SentimentStats, AnalysisSessionPoint } from '../types';
 
 interface SentimentSummaryProps {
@@ -54,12 +53,9 @@ export const SentimentSummary: React.FC<SentimentSummaryProps> = ({ stats, previ
         </div>
 
         {/* Net Sentiment Metric with trend comparison */}
-        <motion.div
+        <div
           key={`net-${total_comments}-${netScore}`}
-          initial={{ opacity: 0, scale: 0.92 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3 }}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 self-start sm:self-auto"
+          className="cp-pop-in flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 self-start sm:self-auto"
         >
           <span className="text-xs text-slate-600 dark:text-slate-400 font-medium">Net Sentiment:</span>
           <span
@@ -100,19 +96,16 @@ export const SentimentSummary: React.FC<SentimentSummaryProps> = ({ stats, previ
               Baseline
             </span>
           )}
-        </motion.div>
+        </div>
       </div>
 
       {/* 4 Primary Stats Cards with Entrance Animations & Trend Indicators */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         
         {/* Total Comments */}
-        <motion.div
+        <div
           key={`total-${total_comments}`}
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0 }}
-          className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col justify-between hover:border-slate-300 dark:hover:border-slate-700 transition-colors shadow-xs"
+          className="cp-fade-up bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col justify-between hover:border-slate-300 dark:hover:border-slate-700 transition-colors shadow-xs"
         >
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
             <span>Total Comments</span>
@@ -130,15 +123,13 @@ export const SentimentSummary: React.FC<SentimentSummaryProps> = ({ stats, previ
               </span>
             )}
           </div>
-        </motion.div>
+        </div>
 
         {/* Positive Comments with Trend Indicator */}
-        <motion.div
+        <div
           key={`pos-${total_comments}-${positive_count}`}
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.08 }}
-          className="bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-500/30 rounded-xl p-4 flex flex-col justify-between hover:border-emerald-300 dark:hover:border-emerald-500/50 transition-colors shadow-xs"
+          style={{ animationDelay: '80ms' }}
+          className="cp-fade-up bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-500/30 rounded-xl p-4 flex flex-col justify-between hover:border-emerald-300 dark:hover:border-emerald-500/50 transition-colors shadow-xs"
         >
           <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400 text-xs font-semibold">
             <span>Positive</span>
@@ -179,15 +170,13 @@ export const SentimentSummary: React.FC<SentimentSummaryProps> = ({ stats, previ
               </span>
             )}
           </div>
-        </motion.div>
+        </div>
 
         {/* Neutral Comments with Trend Indicator */}
-        <motion.div
+        <div
           key={`neu-${total_comments}-${neutral_count}`}
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.16 }}
-          className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-500/30 rounded-xl p-4 flex flex-col justify-between hover:border-amber-300 dark:hover:border-amber-500/50 transition-colors shadow-xs"
+          style={{ animationDelay: '160ms' }}
+          className="cp-fade-up bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-500/30 rounded-xl p-4 flex flex-col justify-between hover:border-amber-300 dark:hover:border-amber-500/50 transition-colors shadow-xs"
         >
           <div className="flex items-center justify-between text-amber-700 dark:text-amber-400 text-xs font-semibold">
             <span>Neutral</span>
@@ -228,15 +217,13 @@ export const SentimentSummary: React.FC<SentimentSummaryProps> = ({ stats, previ
               </span>
             )}
           </div>
-        </motion.div>
+        </div>
 
         {/* Negative Comments with Trend Indicator */}
-        <motion.div
+        <div
           key={`neg-${total_comments}-${negative_count}`}
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: 0.24 }}
-          className="bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-500/30 rounded-xl p-4 flex flex-col justify-between hover:border-rose-300 dark:hover:border-rose-500/50 transition-colors shadow-xs"
+          style={{ animationDelay: '240ms' }}
+          className="cp-fade-up bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-500/30 rounded-xl p-4 flex flex-col justify-between hover:border-rose-300 dark:hover:border-rose-500/50 transition-colors shadow-xs"
         >
           <div className="flex items-center justify-between text-rose-700 dark:text-rose-400 text-xs font-semibold">
             <span>Negative</span>
@@ -285,17 +272,15 @@ export const SentimentSummary: React.FC<SentimentSummaryProps> = ({ stats, previ
               </span>
             )}
           </div>
-        </motion.div>
+        </div>
 
       </div>
 
       {/* Segmented Distribution Bar */}
-      <motion.div
+      <div
         key={`bar-${total_comments}-${positive_pct}`}
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, delay: 0.3 }}
-        className="space-y-2 pt-2"
+        style={{ animationDelay: '300ms' }}
+        className="cp-fade-up space-y-2 pt-2"
       >
         <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400 font-medium">
           <span>Sentiment Distribution</span>
@@ -335,7 +320,7 @@ export const SentimentSummary: React.FC<SentimentSummaryProps> = ({ stats, previ
             />
           )}
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 };

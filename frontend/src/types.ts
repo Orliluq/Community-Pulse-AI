@@ -1,5 +1,24 @@
 export type SentimentLabel = 'positive' | 'neutral' | 'negative';
 export type AnalysisStatus = 'complete' | 'partial' | 'demo';
+export type AsyncJobStatus = 'queued' | 'processing' | 'completed' | 'failed';
+
+export interface AsyncJobAcceptedResponse {
+  job_id: string;
+  status: AsyncJobStatus;
+  created_at?: string;
+  poll_after_ms?: number;
+  status_url?: string;
+}
+
+export interface AsyncJobStatusResponse {
+  job_id: string;
+  status: AsyncJobStatus;
+  created_at?: string;
+  updated_at?: string;
+  poll_after_ms?: number;
+  result?: unknown;
+  error?: string;
+}
 
 export interface CommentResult {
   text: string;

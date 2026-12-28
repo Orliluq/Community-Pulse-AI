@@ -36,6 +36,9 @@ evaluation/results/*
 !evaluation/results/multilingual_comparison/
 !evaluation/results/multilingual_comparison/**
 
+# Private real-data evaluation datasets (consented / de-identified — never commit)
+evaluation/datasets/real/
+
 # Local Lambda deployment artifacts
 backend/lambda/lambda-package/
 lambda-deployment.zip

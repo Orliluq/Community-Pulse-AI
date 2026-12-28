@@ -1,0 +1,1460 @@
+{
+  "metadata": {
+    "evaluated_at_utc": "2026-12-28T19:59:33.812003+00:00",
+    "dataset_path": "evaluation/datasets/sentiment_pilot_bilingual.csv",
+    "dataset_hashes": {
+      "raw_sha256": "a7594e0e3d739d45677ac3a15761e29f263cc01e3a70509ff1dc3244267546cf",
+      "lf_sha256": "a7594e0e3d739d45677ac3a15761e29f263cc01e3a70509ff1dc3244267546cf",
+      "crlf_sha256": "b8746b08173cc17fe3b1f10b121efbda8b0c89aa3683aa54cfc74b2bb70bd9c0",
+      "matches_baseline_crlf_sha256": true,
+      "matches_repo_lf_sha256": true
+    },
+    "total_records_evaluated": 90,
+    "languages": [
+      "en",
+      "es"
+    ],
+    "labels": [
+      "negative",
+      "neutral",
+      "positive"
+    ],
+    "device": "cpu",
+    "preprocessing": "text.strip() with truncation=True (matching SageMaker DLC path)",
+    "environment_versions": {
+      "python": "3.10.12",
+      "platform": "Linux-6.8.0-1060-aws-x86_64-with-glibc2.35",
+      "torch": "2.14.1+cpu",
+      "transformers": "4.57.6",
+      "sentencepiece": "0.2.3",
+      "sklearn": "1.7.2",
+      "matplotlib": "3.10.9"
+    },
+    "notes": {
+      "score_interpretation": "Model scores are raw softmax outputs and must NOT be interpreted as calibrated probabilities.",
+      "latency_comparability": "Local inference latencies are measured on local hardware and are NOT directly comparable to AWS SageMaker endpoint latencies.",
+      "dataset_limitation": "Synthetic 90-comment pilot with author-assigned labels. Controlled comparative check, not a real-world production benchmark."
+    }
+  },
+  "models": {
+    "baseline": {
+      "metadata": {
+        "model_id": "cardiffnlp/twitter-roberta-base-sentiment",
+        "revision": "daefdd1f6ae931839bce4d0f3db0a1a4265cd50f",
+        "model_type": "roberta",
+        "architecture": "RobertaForSequenceClassification",
+        "tokenizer_class": "RobertaTokenizerFast",
+        "id2label": {
+          "0": "LABEL_0",
+          "1": "LABEL_1",
+          "2": "LABEL_2"
+        },
+        "normalized_id2label": {
+          "0": "negative",
+          "1": "neutral",
+          "2": "positive"
+        },
+        "max_length": 512,
+        "device": "cpu"
+      },
+      "latency_ms": {
+        "mean_ms": 35.022,
+        "median_ms": 20.223,
+        "p95_nearest_rank_ms": 52.193,
+        "min_ms": 13.586,
+        "max_ms": 635.375,
+        "total_ms": 3152.008
+      },
+      "metrics": {
+        "overall": {
+          "sample_count": 90,
+          "correct_predictions": 56,
+          "incorrect_predictions": 34,
+          "accuracy": 0.622222,
+          "precision_macro": 0.801747,
+          "recall_macro": 0.622222,
+          "f1_macro": 0.618012,
+          "f1_weighted": 0.618012,
+          "per_class": {
+            "negative": {
+              "precision": 1.0,
+              "recall": 0.4,
+              "f1_score": 0.571429,
+              "support": 30
+            },
+            "neutral": {
+              "precision": 0.467742,
+              "recall": 0.966667,
+              "f1_score": 0.630435,
+              "support": 30
+            },
+            "positive": {
+              "precision": 0.9375,
+              "recall": 0.5,
+              "f1_score": 0.652174,
+              "support": 30
+            }
+          },
+          "confusion_matrix": [
+            [
+              12,
+              18,
+              0
+            ],
+            [
+              0,
+              29,
+              1
+            ],
+            [
+              0,
+              15,
+              15
+            ]
+          ],
+          "misclassified_count": 34,
+          "misclassified": [
+            {
+              "id": "P027",
+              "language": "en",
+              "expected_label": "neutral",
+              "predicted_label": "positive",
+              "score": 0.649966,
+              "text": "The community platform provides channels for cloud, data, and web development."
+            },
+            {
+              "id": "P042",
+              "language": "en",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.508435,
+              "text": "The accessibility captions were missing from the live session."
+            },
+            {
+              "id": "P044",
+              "language": "en",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.581517,
+              "text": "I received repeated event reminders after I had already cancelled."
+            },
+            {
+              "id": "P045",
+              "language": "en",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.666805,
+              "text": "The study group was announced but nobody shared the meeting details."
+            },
+            {
+              "id": "P046",
+              "language": "es",
+              "expected_label": "positive",
+              "predicted_label": "neutral",
+              "score": 0.770835,
+              "text": "Las sesiones semanales de programación me han ayudado a entender temas que antes me costaban."
+            },
+            {
+              "id": "P047",
+              "language": "es",
+              "expected_label": "positive",
+              "predicted_label": "neutral",
+              "score": 0.821527,
+              "text": "Las personas voluntarias reciben con amabilidad y responden las preguntas de quienes comienzan."
+            },
+            {
+              "id": "P048",
+              "language": "es",
+              "expected_label": "positive",
+              "predicted_label": "neutral",
+              "score": 0.820484,
+              "text": "La nueva guía de bienvenida hizo mucho más sencillo unirme a la comunidad."
+            },
+            {
+              "id": "P049",
+              "language": "es",
+              "expected_label": "positive",
+              "predicted_label": "neutral",
+              "score": 0.880707,
+              "text": "Disfruté el taller de cloud y aprendí habilidades prácticas para mi proyecto."
+            },
+            {
+              "id": "P050",
+              "language": "es",
+              "expected_label": "positive",
+              "predicted_label": "neutral",
+              "score": 0.813517,
+              "text": "Las mentorías me dieron comentarios claros que me ayudaron a mejorar mi aplicación."
+            },
+            {
+              "id": "P051",
+              "language": "es",
+              "expected_label": "positive",
+              "predicted_label": "neutral",
+              "score": 0.81658,
+              "text": "Los canales de conversación facilitan encontrar personas con intereses parecidos."
+            },
+            {
+              "id": "P052",
+              "language": "es",
+              "expected_label": "positive",
+              "predicted_label": "neutral",
+              "score": 0.8292,
+              "text": "El registro fue sencillo y los recordatorios del evento llegaron a tiempo."
+            },
+            {
+              "id": "P053",
+              "language": "es",
+              "expected_label": "positive",
+              "predicted_label": "neutral",
+              "score": 0.78282,
+              "text": "Los ejercicios prácticos fueron útiles y estuvieron bien explicados."
+            },
+            {
+              "id": "P054",
+              "language": "es",
+              "expected_label": "positive",
+              "predicted_label": "neutral",
+              "score": 0.802718,
+              "text": "La documentación es clara, ordenada y fácil de seguir."
+            },
+            {
+              "id": "P055",
+              "language": "es",
+              "expected_label": "positive",
+              "predicted_label": "neutral",
+              "score": 0.849589,
+              "text": "La muestra de proyectos me animó a terminar y compartir mi propio trabajo."
+            },
+            {
+              "id": "P056",
+              "language": "es",
+              "expected_label": "positive",
+              "predicted_label": "neutral",
+              "score": 0.863052,
+              "text": "El equipo de soporte respondió mi consulta con rapidez y atención."
+            },
+            {
+              "id": "P057",
+              "language": "es",
+              "expected_label": "positive",
+              "predicted_label": "neutral",
+              "score": 0.835093,
+              "text": "Espero el boletín mensual porque comparte recursos que realmente puedo aprovechar."
+            },
+            {
+              "id": "P058",
+              "language": "es",
+              "expected_label": "positive",
+              "predicted_label": "neutral",
+              "score": 0.781072,
+              "text": "Los subtítulos y las notas de la sesión hicieron el taller más accesible."
+            },
+            {
+              "id": "P059",
+              "language": "es",
+              "expected_label": "positive",
+              "predicted_label": "neutral",
+              "score": 0.833131,
+              "text": "El grupo de estudio me mantiene motivada y me permite hacer preguntas."
+            },
+            {
+              "id": "P060",
+              "language": "es",
+              "expected_label": "positive",
+              "predicted_label": "neutral",
+              "score": 0.842878,
+              "text": "El formulario de sugerencias permitió introducir mejoras en las sesiones."
+            },
+            {
+              "id": "P076",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.881942,
+              "text": "El taller comenzó tarde y nadie explicó el motivo del retraso."
+            },
+            {
+              "id": "P077",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.75372,
+              "text": "Envié dos preguntas y ninguna recibió respuesta."
+            },
+            {
+              "id": "P078",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.694702,
+              "text": "Las instrucciones de bienvenida son confusas y omiten pasos importantes."
+            },
+            {
+              "id": "P079",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.886615,
+              "text": "La plataforma del evento se desconectó varias veces durante la presentación."
+            },
+            {
+              "id": "P080",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.672721,
+              "text": "La persona mentora canceló la reunión y no propuso otra fecha."
+            },
+            {
+              "id": "P081",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.560559,
+              "text": "La documentación está desactualizada y varios comandos ya no funcionan."
+            },
+            {
+              "id": "P082",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.612457,
+              "text": "La página de registro mostró un error cada vez que intenté enviarlo."
+            },
+            {
+              "id": "P083",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.886593,
+              "text": "La sesión avanzó demasiado rápido y nadie explicó los ejemplos."
+            },
+            {
+              "id": "P084",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.723742,
+              "text": "El canal de conversación está lleno de spam y resulta difícil utilizarlo."
+            },
+            {
+              "id": "P085",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.709485,
+              "text": "Todavía no han compartido la grabación que habían prometido."
+            },
+            {
+              "id": "P086",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.598464,
+              "text": "La respuesta de soporte ignoró el problema que describí."
+            },
+            {
+              "id": "P087",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.761552,
+              "text": "La sesión en vivo no tuvo los subtítulos de accesibilidad anunciados."
+            },
+            {
+              "id": "P088",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.70254,
+              "text": "La revisión del proyecto fue apresurada y los comentarios no me sirvieron."
+            },
+            {
+              "id": "P089",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.844716,
+              "text": "Recibí varios recordatorios del evento después de haber cancelado mi asistencia."
+            },
+            {
+              "id": "P090",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.773962,
+              "text": "Anunciaron el grupo de estudio, pero nunca compartieron los datos de la reunión."
+            }
+          ]
+        },
+        "by_language": {
+          "en": {
+            "sample_count": 45,
+            "correct_predictions": 41,
+            "incorrect_predictions": 4,
+            "accuracy": 0.911111,
+            "precision_macro": 0.920343,
+            "recall_macro": 0.911111,
+            "f1_macro": 0.910544,
+            "f1_weighted": 0.910544,
+            "per_class": {
+              "negative": {
+                "precision": 1.0,
+                "recall": 0.8,
+                "f1_score": 0.888889,
+                "support": 15
+              },
+              "neutral": {
+                "precision": 0.823529,
+                "recall": 0.933333,
+                "f1_score": 0.875,
+                "support": 15
+              },
+              "positive": {
+                "precision": 0.9375,
+                "recall": 1.0,
+                "f1_score": 0.967742,
+                "support": 15
+              }
+            },
+            "confusion_matrix": [
+              [
+                12,
+                3,
+                0
+              ],
+              [
+                0,
+                14,
+                1
+              ],
+              [
+                0,
+                0,
+                15
+              ]
+            ],
+            "misclassified_count": 4,
+            "misclassified": [
+              {
+                "id": "P027",
+                "language": "en",
+                "expected_label": "neutral",
+                "predicted_label": "positive",
+                "score": 0.649966,
+                "text": "The community platform provides channels for cloud, data, and web development."
+              },
+              {
+                "id": "P042",
+                "language": "en",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.508435,
+                "text": "The accessibility captions were missing from the live session."
+              },
+              {
+                "id": "P044",
+                "language": "en",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.581517,
+                "text": "I received repeated event reminders after I had already cancelled."
+              },
+              {
+                "id": "P045",
+                "language": "en",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.666805,
+                "text": "The study group was announced but nobody shared the meeting details."
+              }
+            ]
+          },
+          "es": {
+            "sample_count": 45,
+            "correct_predictions": 15,
+            "incorrect_predictions": 30,
+            "accuracy": 0.333333,
+            "precision_macro": 0.111111,
+            "recall_macro": 0.333333,
+            "f1_macro": 0.166667,
+            "f1_weighted": 0.166667,
+            "per_class": {
+              "negative": {
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1_score": 0.0,
+                "support": 15
+              },
+              "neutral": {
+                "precision": 0.333333,
+                "recall": 1.0,
+                "f1_score": 0.5,
+                "support": 15
+              },
+              "positive": {
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1_score": 0.0,
+                "support": 15
+              }
+            },
+            "confusion_matrix": [
+              [
+                0,
+                15,
+                0
+              ],
+              [
+                0,
+                15,
+                0
+              ],
+              [
+                0,
+                15,
+                0
+              ]
+            ],
+            "misclassified_count": 30,
+            "misclassified": [
+              {
+                "id": "P046",
+                "language": "es",
+                "expected_label": "positive",
+                "predicted_label": "neutral",
+                "score": 0.770835,
+                "text": "Las sesiones semanales de programación me han ayudado a entender temas que antes me costaban."
+              },
+              {
+                "id": "P047",
+                "language": "es",
+                "expected_label": "positive",
+                "predicted_label": "neutral",
+                "score": 0.821527,
+                "text": "Las personas voluntarias reciben con amabilidad y responden las preguntas de quienes comienzan."
+              },
+              {
+                "id": "P048",
+                "language": "es",
+                "expected_label": "positive",
+                "predicted_label": "neutral",
+                "score": 0.820484,
+                "text": "La nueva guía de bienvenida hizo mucho más sencillo unirme a la comunidad."
+              },
+              {
+                "id": "P049",
+                "language": "es",
+                "expected_label": "positive",
+                "predicted_label": "neutral",
+                "score": 0.880707,
+                "text": "Disfruté el taller de cloud y aprendí habilidades prácticas para mi proyecto."
+              },
+              {
+                "id": "P050",
+                "language": "es",
+                "expected_label": "positive",
+                "predicted_label": "neutral",
+                "score": 0.813517,
+                "text": "Las mentorías me dieron comentarios claros que me ayudaron a mejorar mi aplicación."
+              },
+              {
+                "id": "P051",
+                "language": "es",
+                "expected_label": "positive",
+                "predicted_label": "neutral",
+                "score": 0.81658,
+                "text": "Los canales de conversación facilitan encontrar personas con intereses parecidos."
+              },
+              {
+                "id": "P052",
+                "language": "es",
+                "expected_label": "positive",
+                "predicted_label": "neutral",
+                "score": 0.8292,
+                "text": "El registro fue sencillo y los recordatorios del evento llegaron a tiempo."
+              },
+              {
+                "id": "P053",
+                "language": "es",
+                "expected_label": "positive",
+                "predicted_label": "neutral",
+                "score": 0.78282,
+                "text": "Los ejercicios prácticos fueron útiles y estuvieron bien explicados."
+              },
+              {
+                "id": "P054",
+                "language": "es",
+                "expected_label": "positive",
+                "predicted_label": "neutral",
+                "score": 0.802718,
+                "text": "La documentación es clara, ordenada y fácil de seguir."
+              },
+              {
+                "id": "P055",
+                "language": "es",
+                "expected_label": "positive",
+                "predicted_label": "neutral",
+                "score": 0.849589,
+                "text": "La muestra de proyectos me animó a terminar y compartir mi propio trabajo."
+              },
+              {
+                "id": "P056",
+                "language": "es",
+                "expected_label": "positive",
+                "predicted_label": "neutral",
+                "score": 0.863052,
+                "text": "El equipo de soporte respondió mi consulta con rapidez y atención."
+              },
+              {
+                "id": "P057",
+                "language": "es",
+                "expected_label": "positive",
+                "predicted_label": "neutral",
+                "score": 0.835093,
+                "text": "Espero el boletín mensual porque comparte recursos que realmente puedo aprovechar."
+              },
+              {
+                "id": "P058",
+                "language": "es",
+                "expected_label": "positive",
+                "predicted_label": "neutral",
+                "score": 0.781072,
+                "text": "Los subtítulos y las notas de la sesión hicieron el taller más accesible."
+              },
+              {
+                "id": "P059",
+                "language": "es",
+                "expected_label": "positive",
+                "predicted_label": "neutral",
+                "score": 0.833131,
+                "text": "El grupo de estudio me mantiene motivada y me permite hacer preguntas."
+              },
+              {
+                "id": "P060",
+                "language": "es",
+                "expected_label": "positive",
+                "predicted_label": "neutral",
+                "score": 0.842878,
+                "text": "El formulario de sugerencias permitió introducir mejoras en las sesiones."
+              },
+              {
+                "id": "P076",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.881942,
+                "text": "El taller comenzó tarde y nadie explicó el motivo del retraso."
+              },
+              {
+                "id": "P077",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.75372,
+                "text": "Envié dos preguntas y ninguna recibió respuesta."
+              },
+              {
+                "id": "P078",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.694702,
+                "text": "Las instrucciones de bienvenida son confusas y omiten pasos importantes."
+              },
+              {
+                "id": "P079",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.886615,
+                "text": "La plataforma del evento se desconectó varias veces durante la presentación."
+              },
+              {
+                "id": "P080",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.672721,
+                "text": "La persona mentora canceló la reunión y no propuso otra fecha."
+              },
+              {
+                "id": "P081",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.560559,
+                "text": "La documentación está desactualizada y varios comandos ya no funcionan."
+              },
+              {
+                "id": "P082",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.612457,
+                "text": "La página de registro mostró un error cada vez que intenté enviarlo."
+              },
+              {
+                "id": "P083",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.886593,
+                "text": "La sesión avanzó demasiado rápido y nadie explicó los ejemplos."
+              },
+              {
+                "id": "P084",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.723742,
+                "text": "El canal de conversación está lleno de spam y resulta difícil utilizarlo."
+              },
+              {
+                "id": "P085",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.709485,
+                "text": "Todavía no han compartido la grabación que habían prometido."
+              },
+              {
+                "id": "P086",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.598464,
+                "text": "La respuesta de soporte ignoró el problema que describí."
+              },
+              {
+                "id": "P087",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.761552,
+                "text": "La sesión en vivo no tuvo los subtítulos de accesibilidad anunciados."
+              },
+              {
+                "id": "P088",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.70254,
+                "text": "La revisión del proyecto fue apresurada y los comentarios no me sirvieron."
+              },
+              {
+                "id": "P089",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.844716,
+                "text": "Recibí varios recordatorios del evento después de haber cancelado mi asistencia."
+              },
+              {
+                "id": "P090",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.773962,
+                "text": "Anunciaron el grupo de estudio, pero nunca compartieron los datos de la reunión."
+              }
+            ]
+          }
+        }
+      }
+    },
+    "candidate": {
+      "metadata": {
+        "model_id": "cardiffnlp/twitter-xlm-roberta-base-sentiment",
+        "revision": "f2f1202b1bdeb07342385c3f807f9c07cd8f5cf8",
+        "model_type": "xlm-roberta",
+        "architecture": "XLMRobertaForSequenceClassification",
+        "tokenizer_class": "XLMRobertaTokenizerFast",
+        "id2label": {
+          "0": "negative",
+          "1": "neutral",
+          "2": "positive"
+        },
+        "normalized_id2label": {
+          "0": "negative",
+          "1": "neutral",
+          "2": "positive"
+        },
+        "max_length": 512,
+        "device": "cpu"
+      },
+      "latency_ms": {
+        "mean_ms": 20.488,
+        "median_ms": 19.073,
+        "p95_nearest_rank_ms": 28.146,
+        "min_ms": 16.327,
+        "max_ms": 53.405,
+        "total_ms": 1843.955
+      },
+      "metrics": {
+        "overall": {
+          "sample_count": 90,
+          "correct_predictions": 85,
+          "incorrect_predictions": 5,
+          "accuracy": 0.944444,
+          "precision_macro": 0.952381,
+          "recall_macro": 0.944444,
+          "f1_macro": 0.944056,
+          "f1_weighted": 0.944056,
+          "per_class": {
+            "negative": {
+              "precision": 1.0,
+              "recall": 0.833333,
+              "f1_score": 0.909091,
+              "support": 30
+            },
+            "neutral": {
+              "precision": 0.857143,
+              "recall": 1.0,
+              "f1_score": 0.923077,
+              "support": 30
+            },
+            "positive": {
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1_score": 1.0,
+              "support": 30
+            }
+          },
+          "confusion_matrix": [
+            [
+              25,
+              5,
+              0
+            ],
+            [
+              0,
+              30,
+              0
+            ],
+            [
+              0,
+              0,
+              30
+            ]
+          ],
+          "misclassified_count": 5,
+          "misclassified": [
+            {
+              "id": "P040",
+              "language": "en",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.603155,
+              "text": "The promised recording has still not been shared."
+            },
+            {
+              "id": "P045",
+              "language": "en",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.811158,
+              "text": "The study group was announced but nobody shared the meeting details."
+            },
+            {
+              "id": "P085",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.512332,
+              "text": "Todavía no han compartido la grabación que habían prometido."
+            },
+            {
+              "id": "P089",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.532052,
+              "text": "Recibí varios recordatorios del evento después de haber cancelado mi asistencia."
+            },
+            {
+              "id": "P090",
+              "language": "es",
+              "expected_label": "negative",
+              "predicted_label": "neutral",
+              "score": 0.771008,
+              "text": "Anunciaron el grupo de estudio, pero nunca compartieron los datos de la reunión."
+            }
+          ]
+        },
+        "by_language": {
+          "en": {
+            "sample_count": 45,
+            "correct_predictions": 43,
+            "incorrect_predictions": 2,
+            "accuracy": 0.955556,
+            "precision_macro": 0.960784,
+            "recall_macro": 0.955556,
+            "f1_macro": 0.955357,
+            "f1_weighted": 0.955357,
+            "per_class": {
+              "negative": {
+                "precision": 1.0,
+                "recall": 0.866667,
+                "f1_score": 0.928571,
+                "support": 15
+              },
+              "neutral": {
+                "precision": 0.882353,
+                "recall": 1.0,
+                "f1_score": 0.9375,
+                "support": 15
+              },
+              "positive": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 15
+              }
+            },
+            "confusion_matrix": [
+              [
+                13,
+                2,
+                0
+              ],
+              [
+                0,
+                15,
+                0
+              ],
+              [
+                0,
+                0,
+                15
+              ]
+            ],
+            "misclassified_count": 2,
+            "misclassified": [
+              {
+                "id": "P040",
+                "language": "en",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.603155,
+                "text": "The promised recording has still not been shared."
+              },
+              {
+                "id": "P045",
+                "language": "en",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.811158,
+                "text": "The study group was announced but nobody shared the meeting details."
+              }
+            ]
+          },
+          "es": {
+            "sample_count": 45,
+            "correct_predictions": 42,
+            "incorrect_predictions": 3,
+            "accuracy": 0.933333,
+            "precision_macro": 0.944444,
+            "recall_macro": 0.933333,
+            "f1_macro": 0.93266,
+            "f1_weighted": 0.93266,
+            "per_class": {
+              "negative": {
+                "precision": 1.0,
+                "recall": 0.8,
+                "f1_score": 0.888889,
+                "support": 15
+              },
+              "neutral": {
+                "precision": 0.833333,
+                "recall": 1.0,
+                "f1_score": 0.909091,
+                "support": 15
+              },
+              "positive": {
+                "precision": 1.0,
+                "recall": 1.0,
+                "f1_score": 1.0,
+                "support": 15
+              }
+            },
+            "confusion_matrix": [
+              [
+                12,
+                3,
+                0
+              ],
+              [
+                0,
+                15,
+                0
+              ],
+              [
+                0,
+                0,
+                15
+              ]
+            ],
+            "misclassified_count": 3,
+            "misclassified": [
+              {
+                "id": "P085",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.512332,
+                "text": "Todavía no han compartido la grabación que habían prometido."
+              },
+              {
+                "id": "P089",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.532052,
+                "text": "Recibí varios recordatorios del evento después de haber cancelado mi asistencia."
+              },
+              {
+                "id": "P090",
+                "language": "es",
+                "expected_label": "negative",
+                "predicted_label": "neutral",
+                "score": 0.771008,
+                "text": "Anunciaron el grupo de estudio, pero nunca compartieron los datos de la reunión."
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "comparison_table": [
+    {
+      "metric": "Accuracy overall",
+      "baseline_local": 0.622222,
+      "candidate_local": 0.944444,
+      "difference": 0.322222
+    },
+    {
+      "metric": "Accuracy English",
+      "baseline_local": 0.911111,
+      "candidate_local": 0.955556,
+      "difference": 0.044445
+    },
+    {
+      "metric": "Accuracy Spanish",
+      "baseline_local": 0.333333,
+      "candidate_local": 0.933333,
+      "difference": 0.6
+    },
+    {
+      "metric": "Macro F1",
+      "baseline_local": 0.618012,
+      "candidate_local": 0.944056,
+      "difference": 0.326044
+    },
+    {
+      "metric": "English Macro F1",
+      "baseline_local": 0.910544,
+      "candidate_local": 0.955357,
+      "difference": 0.044813
+    },
+    {
+      "metric": "Spanish Macro F1",
+      "baseline_local": 0.166667,
+      "candidate_local": 0.93266,
+      "difference": 0.765993
+    }
+  ],
+  "disagreements": {
+    "right_in_both_count": 55,
+    "fixed_by_candidate_count": 30,
+    "regressed_by_candidate_count": 1,
+    "wrong_in_both_count": 4,
+    "fixed_by_candidate": [
+      {
+        "id": "P027",
+        "language": "en",
+        "expected_label": "neutral",
+        "baseline_predicted": "positive",
+        "baseline_score": 0.649966,
+        "candidate_predicted": "neutral",
+        "candidate_score": 0.67838,
+        "text": "The community platform provides channels for cloud, data, and web development."
+      },
+      {
+        "id": "P042",
+        "language": "en",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.508435,
+        "candidate_predicted": "negative",
+        "candidate_score": 0.638558,
+        "text": "The accessibility captions were missing from the live session."
+      },
+      {
+        "id": "P044",
+        "language": "en",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.581517,
+        "candidate_predicted": "negative",
+        "candidate_score": 0.479218,
+        "text": "I received repeated event reminders after I had already cancelled."
+      },
+      {
+        "id": "P046",
+        "language": "es",
+        "expected_label": "positive",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.770835,
+        "candidate_predicted": "positive",
+        "candidate_score": 0.738762,
+        "text": "Las sesiones semanales de programación me han ayudado a entender temas que antes me costaban."
+      },
+      {
+        "id": "P047",
+        "language": "es",
+        "expected_label": "positive",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.821527,
+        "candidate_predicted": "positive",
+        "candidate_score": 0.55192,
+        "text": "Las personas voluntarias reciben con amabilidad y responden las preguntas de quienes comienzan."
+      },
+      {
+        "id": "P048",
+        "language": "es",
+        "expected_label": "positive",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.820484,
+        "candidate_predicted": "positive",
+        "candidate_score": 0.803343,
+        "text": "La nueva guía de bienvenida hizo mucho más sencillo unirme a la comunidad."
+      },
+      {
+        "id": "P049",
+        "language": "es",
+        "expected_label": "positive",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.880707,
+        "candidate_predicted": "positive",
+        "candidate_score": 0.876699,
+        "text": "Disfruté el taller de cloud y aprendí habilidades prácticas para mi proyecto."
+      },
+      {
+        "id": "P050",
+        "language": "es",
+        "expected_label": "positive",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.813517,
+        "candidate_predicted": "positive",
+        "candidate_score": 0.872008,
+        "text": "Las mentorías me dieron comentarios claros que me ayudaron a mejorar mi aplicación."
+      },
+      {
+        "id": "P051",
+        "language": "es",
+        "expected_label": "positive",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.81658,
+        "candidate_predicted": "positive",
+        "candidate_score": 0.736475,
+        "text": "Los canales de conversación facilitan encontrar personas con intereses parecidos."
+      },
+      {
+        "id": "P052",
+        "language": "es",
+        "expected_label": "positive",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.8292,
+        "candidate_predicted": "positive",
+        "candidate_score": 0.585645,
+        "text": "El registro fue sencillo y los recordatorios del evento llegaron a tiempo."
+      },
+      {
+        "id": "P053",
+        "language": "es",
+        "expected_label": "positive",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.78282,
+        "candidate_predicted": "positive",
+        "candidate_score": 0.891937,
+        "text": "Los ejercicios prácticos fueron útiles y estuvieron bien explicados."
+      },
+      {
+        "id": "P054",
+        "language": "es",
+        "expected_label": "positive",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.802718,
+        "candidate_predicted": "positive",
+        "candidate_score": 0.684006,
+        "text": "La documentación es clara, ordenada y fácil de seguir."
+      },
+      {
+        "id": "P055",
+        "language": "es",
+        "expected_label": "positive",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.849589,
+        "candidate_predicted": "positive",
+        "candidate_score": 0.890408,
+        "text": "La muestra de proyectos me animó a terminar y compartir mi propio trabajo."
+      },
+      {
+        "id": "P056",
+        "language": "es",
+        "expected_label": "positive",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.863052,
+        "candidate_predicted": "positive",
+        "candidate_score": 0.659938,
+        "text": "El equipo de soporte respondió mi consulta con rapidez y atención."
+      },
+      {
+        "id": "P057",
+        "language": "es",
+        "expected_label": "positive",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.835093,
+        "candidate_predicted": "positive",
+        "candidate_score": 0.90039,
+        "text": "Espero el boletín mensual porque comparte recursos que realmente puedo aprovechar."
+      },
+      {
+        "id": "P058",
+        "language": "es",
+        "expected_label": "positive",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.781072,
+        "candidate_predicted": "positive",
+        "candidate_score": 0.799815,
+        "text": "Los subtítulos y las notas de la sesión hicieron el taller más accesible."
+      },
+      {
+        "id": "P059",
+        "language": "es",
+        "expected_label": "positive",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.833131,
+        "candidate_predicted": "positive",
+        "candidate_score": 0.870202,
+        "text": "El grupo de estudio me mantiene motivada y me permite hacer preguntas."
+      },
+      {
+        "id": "P060",
+        "language": "es",
+        "expected_label": "positive",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.842878,
+        "candidate_predicted": "positive",
+        "candidate_score": 0.789223,
+        "text": "El formulario de sugerencias permitió introducir mejoras en las sesiones."
+      },
+      {
+        "id": "P076",
+        "language": "es",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.881942,
+        "candidate_predicted": "negative",
+        "candidate_score": 0.644032,
+        "text": "El taller comenzó tarde y nadie explicó el motivo del retraso."
+      },
+      {
+        "id": "P077",
+        "language": "es",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.75372,
+        "candidate_predicted": "negative",
+        "candidate_score": 0.528877,
+        "text": "Envié dos preguntas y ninguna recibió respuesta."
+      },
+      {
+        "id": "P078",
+        "language": "es",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.694702,
+        "candidate_predicted": "negative",
+        "candidate_score": 0.854686,
+        "text": "Las instrucciones de bienvenida son confusas y omiten pasos importantes."
+      },
+      {
+        "id": "P079",
+        "language": "es",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.886615,
+        "candidate_predicted": "negative",
+        "candidate_score": 0.518591,
+        "text": "La plataforma del evento se desconectó varias veces durante la presentación."
+      },
+      {
+        "id": "P080",
+        "language": "es",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.672721,
+        "candidate_predicted": "negative",
+        "candidate_score": 0.692464,
+        "text": "La persona mentora canceló la reunión y no propuso otra fecha."
+      },
+      {
+        "id": "P081",
+        "language": "es",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.560559,
+        "candidate_predicted": "negative",
+        "candidate_score": 0.757281,
+        "text": "La documentación está desactualizada y varios comandos ya no funcionan."
+      },
+      {
+        "id": "P082",
+        "language": "es",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.612457,
+        "candidate_predicted": "negative",
+        "candidate_score": 0.71086,
+        "text": "La página de registro mostró un error cada vez que intenté enviarlo."
+      },
+      {
+        "id": "P083",
+        "language": "es",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.886593,
+        "candidate_predicted": "negative",
+        "candidate_score": 0.761862,
+        "text": "La sesión avanzó demasiado rápido y nadie explicó los ejemplos."
+      },
+      {
+        "id": "P084",
+        "language": "es",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.723742,
+        "candidate_predicted": "negative",
+        "candidate_score": 0.879408,
+        "text": "El canal de conversación está lleno de spam y resulta difícil utilizarlo."
+      },
+      {
+        "id": "P086",
+        "language": "es",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.598464,
+        "candidate_predicted": "negative",
+        "candidate_score": 0.545456,
+        "text": "La respuesta de soporte ignoró el problema que describí."
+      },
+      {
+        "id": "P087",
+        "language": "es",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.761552,
+        "candidate_predicted": "negative",
+        "candidate_score": 0.497354,
+        "text": "La sesión en vivo no tuvo los subtítulos de accesibilidad anunciados."
+      },
+      {
+        "id": "P088",
+        "language": "es",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.70254,
+        "candidate_predicted": "negative",
+        "candidate_score": 0.854063,
+        "text": "La revisión del proyecto fue apresurada y los comentarios no me sirvieron."
+      }
+    ],
+    "regressed_by_candidate": [
+      {
+        "id": "P040",
+        "language": "en",
+        "expected_label": "negative",
+        "baseline_predicted": "negative",
+        "baseline_score": 0.699109,
+        "candidate_predicted": "neutral",
+        "candidate_score": 0.603155,
+        "text": "The promised recording has still not been shared."
+      }
+    ],
+    "wrong_in_both": [
+      {
+        "id": "P045",
+        "language": "en",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.666805,
+        "candidate_predicted": "neutral",
+        "candidate_score": 0.811158,
+        "text": "The study group was announced but nobody shared the meeting details."
+      },
+      {
+        "id": "P085",
+        "language": "es",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.709485,
+        "candidate_predicted": "neutral",
+        "candidate_score": 0.512332,
+        "text": "Todavía no han compartido la grabación que habían prometido."
+      },
+      {
+        "id": "P089",
+        "language": "es",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.844716,
+        "candidate_predicted": "neutral",
+        "candidate_score": 0.532052,
+        "text": "Recibí varios recordatorios del evento después de haber cancelado mi asistencia."
+      },
+      {
+        "id": "P090",
+        "language": "es",
+        "expected_label": "negative",
+        "baseline_predicted": "neutral",
+        "baseline_score": 0.773962,
+        "candidate_predicted": "neutral",
+        "candidate_score": 0.771008,
+        "text": "Anunciaron el grupo de estudio, pero nunca compartieron los datos de la reunión."
+      }
+    ]
+  },
+  "historical_sagemaker_baseline": {
+    "date": "2026-11-21",
+    "evaluation_run": "20261121T181929Z",
+    "endpoint": "community-pulse-sentiment",
+    "region": "us-east-2",
+    "model_id": "cardiffnlp/twitter-roberta-base-sentiment",
+    "dataset_sha256_recorded": "b8746b08173cc17fe3b1f10b121efbda8b0c89aa3683aa54cfc74b2bb70bd9c0",
+    "overall": {
+      "sample_count": 90,
+      "correct_predictions": 56,
+      "incorrect_predictions": 34,
+      "accuracy": 0.622222
+    },
+    "by_language": {
+      "en": {
+        "sample_count": 45,
+        "correct_predictions": 41,
+        "incorrect_predictions": 4,
+        "accuracy": 0.911111
+      },
+      "es": {
+        "sample_count": 45,
+        "correct_predictions": 15,
+        "incorrect_predictions": 30,
+        "accuracy": 0.333333
+      }
+    },
+    "note": "Executed on deployed AWS SageMaker Serverless endpoint on 2026-11-21. Reported separately from local runs because runtime, container, and dependency versions differ."
+  }
+}

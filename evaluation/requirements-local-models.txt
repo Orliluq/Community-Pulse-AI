@@ -1,0 +1,14 @@
+# Optional local-only dependencies for comparative Hugging Face model evaluation.
+# Kept separate from backend/lambda dependencies so PyTorch and Transformers
+# are never packaged into AWS Lambda.
+#
+# On CPU-only machines you can install PyTorch from the CPU wheel index first:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r evaluation/requirements-local-models.txt
+
+torch>=2.2.0
+transformers>=4.40.0,<5.0.0
+sentencepiece>=0.2.0
+protobuf>=4.25.0
+scikit-learn>=1.4.0
+matplotlib>=3.8.0

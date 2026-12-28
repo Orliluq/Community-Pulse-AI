@@ -234,11 +234,44 @@ export async function pollAnalysisJob(
       await sleepWithAbort(waitMs, options.signal);
     }
 
-    const res = await fetch(statusEndpoint, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: options.signal,
-    });
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      break;
+    }
+
+    const reqController = new AbortController();
+    let timedOutRequest = false;
+    const onParentAbort = () => reqController.abort();
+    if (options.signal) {
+      if (options.signal.aborted) {
+        throw new Error('Analysis polling was cancelled.');
+      }
+      options.signal.addEventListener('abort', onParentAbort, { once: true });
+    }
+    const reqTimer = setTimeout(() => {
+      timedOutRequest = true;
+      reqController.abort();
+    }, remainingMs);
+
+    let res: Response;
+    try {
+      res = await fetch(statusEndpoint, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: reqController.signal,
+      });
+    } catch (err) {
+      if (timedOutRequest) {
+        break;
+      }
+      if (options.signal?.aborted) {
+        throw new Error('Analysis polling was cancelled.');
+      }
+      throw err;
+    } finally {
+      clearTimeout(reqTimer);
+      options.signal?.removeEventListener('abort', onParentAbort);
+    }
 
     if (TRANSIENT_HTTP_STATUSES.has(res.status)) {
       transientErrors += 1;

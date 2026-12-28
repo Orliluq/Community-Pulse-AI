@@ -147,4 +147,26 @@ describe('AWS API mode', () => {
     await assertion;
     expect(fetchMock.mock.calls[0][0]).toBe(`https://api.example.test/prod/analyze/jobs/${jobId}`);
   });
+
+  it('aborts an in-flight status request when the polling deadline expires', async () => {
+    vi.useFakeTimers();
+    const jobId = '550e8400-e29b-41d4-a716-446655440003';
+    const fetchMock = vi.fn().mockImplementation(
+      (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pending = pollAnalysisJob(
+      'https://api.example.test/prod',
+      { job_id: jobId, status: 'queued', poll_after_ms: 100 },
+      { timeoutMs: 300 },
+    );
+    const assertion = expect(pending).rejects.toThrow(/timed out/);
+    await vi.advanceTimersByTimeAsync(400);
+    await assertion;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

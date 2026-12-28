@@ -57,7 +57,7 @@ def _parse_iso_epoch(iso_str: str | None) -> float | None:
 
 
 def _is_stale_in_progress(record: dict[str, Any], stale_after_seconds: int) -> bool:
-    if record.get("status") not in ("queued", "processing"):
+    if record.get("status") != "processing":
         return False
     updated = _parse_iso_epoch(record.get("updated_at") or record.get("created_at"))
     if updated is None:

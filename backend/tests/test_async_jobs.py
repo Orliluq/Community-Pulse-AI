@@ -289,3 +289,16 @@ def test_stale_processing_job_transitions_to_failed_on_poll():
         body = json.loads(poll["body"])
         assert body["status"] == "failed"
         assert "timed out" in body["error"].lower()
+
+
+def test_delayed_queued_job_is_not_marked_failed_prematurely():
+    store = job_store.InMemoryJobStore(stale_timeout_seconds=60)
+    jid = job_store.new_job_id()
+    store.create_job(jid, 1)
+    store._items[jid]["updated_at"] = "2020-01-01T00:00:00Z"
+
+    with patch.object(handler, "get_job_store", return_value=store):
+        poll = handler.lambda_handler(_get_job_event(jid), _FakeContext())
+        assert poll["statusCode"] == 200
+        assert json.loads(poll["body"])["status"] == "queued"
+        assert store.try_start_processing(jid) is True

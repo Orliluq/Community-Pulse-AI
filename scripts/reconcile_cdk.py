@@ -28,6 +28,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
+import io
 import json
 import os
 import re
@@ -37,6 +39,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
+import zipfile
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -292,7 +296,55 @@ def diff_templates(
     return summary
 
 
-def extract_cdk_expectations(template: dict[str, Any]) -> dict[str, Any]:
+def _hash_file_map(file_map: dict[str, bytes]) -> str:
+    """Deterministic SHA-256 over normalized POSIX relative paths and file contents."""
+    hasher = hashlib.sha256()
+    for rel_path in sorted(file_map):
+        hasher.update(rel_path.encode("utf-8"))
+        hasher.update(b"\0")
+        hasher.update(hashlib.sha256(file_map[rel_path]).digest())
+        hasher.update(b"\n")
+    return hasher.hexdigest()
+
+
+def _is_lambda_source_member(rel_posix_path: str) -> bool:
+    parts = [p for p in rel_posix_path.split("/") if p]
+    if not parts or any(p == "__pycache__" for p in parts):
+        return False
+    name = parts[-1]
+    return name.endswith(".py") or name == "requirements.txt"
+
+
+def compute_local_lambda_files_sha256(lambda_dir: Path = LAMBDA_SOURCE_DIR) -> str:
+    """Hash local Lambda source files (ignoring __pycache__ / .pyc and zip metadata)."""
+    file_map: dict[str, bytes] = {}
+    for path in sorted(lambda_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(lambda_dir).as_posix()
+        if _is_lambda_source_member(rel):
+            file_map[rel] = path.read_bytes()
+    return _hash_file_map(file_map)
+
+
+def compute_zip_files_sha256(zip_bytes: bytes) -> str:
+    """Hash Lambda source files inside a deployed Lambda zip package."""
+    file_map: dict[str, bytes] = {}
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+        for info in zf.infolist():
+            if info.is_dir():
+                continue
+            rel = info.filename.lstrip("./")
+            if _is_lambda_source_member(rel):
+                file_map[rel] = zf.read(info)
+    return _hash_file_map(file_map)
+
+
+def extract_cdk_expectations(
+    template: dict[str, Any],
+    *,
+    lambda_dir: Path = LAMBDA_SOURCE_DIR,
+) -> dict[str, Any]:
     """Extract key expected runtime fields from a synthesized CommunityPulseStack template."""
     resources = template.get("Resources", {})
     expected: dict[str, Any] = {
@@ -348,6 +400,11 @@ def extract_cdk_expectations(template: dict[str, Any]) -> dict[str, Any]:
                 "memory_size": props.get("MemorySize"),
                 "timeout": props.get("Timeout"),
                 "env_vars": dict(sorted(props.get("Environment", {}).get("Variables", {}).items())),
+                "code_files_sha256": (
+                    compute_local_lambda_files_sha256(lambda_dir)
+                    if lambda_dir.is_dir()
+                    else None
+                ),
             }
 
         elif res_type == "AWS::ApiGateway::Stage" and props.get("StageName") == API_STAGE:
@@ -451,6 +508,25 @@ def compare_runtime_state(
             dict(sorted((live_fn.get("env_vars") or {}).items())),
             "Manual CLI updates or provider switches show up here.",
         )
+        if live_fn.get("code_fetch_error"):
+            items.append(
+                RuntimeDriftItem(
+                    resource=LAMBDA_FUNCTION_NAME,
+                    field="Code.FilesSha256",
+                    cdk_expected=exp_fn.get("code_files_sha256"),
+                    aws_actual=redact(f"ERROR: {live_fn['code_fetch_error']}"),
+                    matches=False,
+                    note="Could not inspect deployed Lambda package contents.",
+                )
+            )
+        else:
+            _add(
+                LAMBDA_FUNCTION_NAME,
+                "Code.FilesSha256",
+                exp_fn.get("code_files_sha256"),
+                live_fn.get("code_files_sha256"),
+                "Detects out-of-band CLI code-only Lambda updates.",
+            )
     else:
         _add(LAMBDA_FUNCTION_NAME, "exists", True, False, "Lambda function not found in AWS.")
 
@@ -671,11 +747,23 @@ def fetch_live_aws_state(region: str, *, detect_drift: bool = True) -> dict[str,
     except Exception:  # noqa: BLE001
         llm_live["exists"] = False
 
-    # Lambda live configuration
+    # Lambda live configuration & deployed package hash
     lmb = _boto("lambda", region)
     lambda_live: dict[str, Any] = {"exists": False}
     try:
-        fn = lmb.get_function_configuration(FunctionName=LAMBDA_FUNCTION_NAME)
+        fn_resp = lmb.get_function(FunctionName=LAMBDA_FUNCTION_NAME)
+        fn = fn_resp.get("Configuration", {})
+        code_files_sha256: str | None = None
+        code_fetch_error: str | None = None
+        code_location = fn_resp.get("Code", {}).get("Location")
+        if code_location:
+            try:
+                with urllib.request.urlopen(code_location, timeout=30) as resp:
+                    code_files_sha256 = compute_zip_files_sha256(resp.read())
+            except Exception as exc:  # noqa: BLE001
+                code_fetch_error = redact(f"{type(exc).__name__}: {exc}")
+        else:
+            code_fetch_error = "Lambda GetFunction response omitted Code.Location"
         lambda_live = {
             "exists": True,
             "runtime": fn.get("Runtime"),
@@ -684,6 +772,8 @@ def fetch_live_aws_state(region: str, *, detect_drift: bool = True) -> dict[str,
             "timeout": fn.get("Timeout"),
             "last_modified": fn.get("LastModified"),
             "code_sha256": fn.get("CodeSha256"),
+            "code_files_sha256": code_files_sha256,
+            "code_fetch_error": code_fetch_error,
             "env_vars": fn.get("Environment", {}).get("Variables", {}),
         }
     except Exception as exc:  # noqa: BLE001

@@ -242,6 +242,8 @@ def test_deidentify_neutralizes_spreadsheet_formulas(tmp_path: Path):
     row = _read_csv(out)[0]
     assert row["text"].startswith("'=")
     assert row["source_channel"].startswith("'=")
+    assert prd.unneutralize_csv_cell(row["text"]) == "=CMD|' /C calc'!A0"
+    assert prd.unneutralize_csv_cell(prd.neutralize_csv_cell("- El parque mejoró")) == "- El parque mejoró"
 
 
 def test_kappa_is_none_when_all_ratings_use_one_label():

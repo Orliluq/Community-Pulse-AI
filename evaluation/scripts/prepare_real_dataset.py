@@ -72,6 +72,13 @@ def neutralize_csv_cell(value: str) -> str:
     return value
 
 
+def unneutralize_csv_cell(value: str) -> str:
+    """Strip the single-quote prefix added by neutralize_csv_cell before model evaluation."""
+    if value.startswith("'") and len(value) > 1 and value[1:].lstrip(" ")[0:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return value[1:]
+    return value
+
+
 def scrub_pii(text: str) -> tuple[str, dict[str, int]]:
     """Replace common PII patterns with typed placeholders and return counts."""
     counts: dict[str, int] = {}
@@ -322,7 +329,7 @@ def run_adjudicate(
             for idx, row in enumerate(reader, start=2):
                 rid = (row.get("id") or "").strip()
                 lang = (row.get("language") or "").strip().lower()
-                text = (row.get("text") or "").strip()
+                text = unneutralize_csv_cell((row.get("text") or "").strip())
                 ann = (row.get("annotator_id") or "").strip()
                 label = (row.get("label") or "").strip().lower()
 
@@ -458,7 +465,7 @@ def run_split(
         rid = (row.get("id") or "").strip()
         lang = (row.get("language") or "").strip().lower()
         label = (row.get("expected_label") or "").strip().lower()
-        text = (row.get("text") or "").strip()
+        text = unneutralize_csv_cell((row.get("text") or "").strip())
 
         if not rid or not text:
             raise ValueError(f"Row {idx}: id and text are required.")
